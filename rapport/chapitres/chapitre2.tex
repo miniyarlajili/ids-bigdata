@@ -1,0 +1,467 @@
+% =====================================================================
+%  Chapitre 2 — Étude de l'existant et état de l'art
+% =====================================================================
+\chapter{Étude de l'existant et état de l'art}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Avant de concevoir notre système, ce chapitre fait le point sur ce qui existe. Il comporte deux
+parties. L'\textbf{étude de l'existant} décrit les outils utilisés aujourd'hui en entreprise
+pour détecter les intrusions (sondes réseau, plateformes SIEM, plateformes Big Data de sécurité)
+et en fait la critique. L'\textbf{état de l'art} présente ensuite les travaux de recherche :
+jeux de données, méthodes de détection, systèmes de détection fondés sur les technologies Big
+Data, puis les technologies elles-mêmes. Le chapitre se termine par le positionnement de notre
+projet.
+
+\paragraph{Méthode de recherche bibliographique.} Les articles ont été recherchés par mots-clés
+(\emph{intrusion detection}, \emph{big data}, \emph{Spark Streaming}, \emph{Kafka},
+\emph{CSE-CIC-IDS2018}) dans les moteurs de recherche académiques, puis chaque référence a été
+vérifiée (auteurs, titre, revue ou conférence, année, DOI) sur le site de l'éditeur ou dans un
+index bibliographique (Crossref, DBLP, arXiv). Les chiffres cités dans ce chapitre sont ceux que
+les auteurs rapportent eux-mêmes.
+
+% =====================================================================
+\section{Étude de l'existant}
+
+\subsection{Définition et classification des IDS}
+La notion d'IDS a été formalisée par Denning~\cite{denning1987}, qui propose de détecter les
+intrusions en repérant les écarts par rapport à un profil d'activité normal. On classe les IDS
+selon deux critères~\cite{khraisat2019}.
+
+\textbf{Selon l'emplacement :}
+\begin{itemize}
+  \item \textbf{HIDS} (\emph{Host-based IDS}) : installé sur une machine, il surveille ses
+        journaux, ses fichiers et ses processus ;
+  \item \textbf{NIDS} (\emph{Network-based IDS}) : placé sur le réseau, il analyse le trafic
+        qui le traverse. Notre projet appartient à cette catégorie.
+\end{itemize}
+
+\textbf{Selon la méthode de détection :}
+\begin{itemize}
+  \item \textbf{par signatures} : comparaison du trafic avec une base de motifs d'attaques
+        connues. Peu de fausses alertes sur les attaques connues, mais aucune détection des
+        attaques nouvelles ;
+  \item \textbf{par anomalies} : construction d'un modèle du comportement normal (statistiques,
+        seuils, apprentissage automatique) et signalement des écarts. Détecte des attaques
+        inconnues, au prix de davantage de fausses alertes.
+\end{itemize}
+
+\subsection{Les sondes réseau open source}
+Trois NIDS open source dominent.
+
+\paragraph{Snort.} Créé par Roesch~\cite{roesch1999}, Snort inspecte chaque paquet et le compare
+à des règles de signatures. C'est la référence historique des NIDS. Snort~2 n'utilise qu'un fil
+de traitement des paquets par processus ; Snort~3 en accepte plusieurs~\cite{web:snort}. Ses
+alertes sont écrites dans des fichiers locaux : il n'offre ni stockage distribué de
+l'historique, ni outil d'analyse.
+
+\paragraph{Suricata.} Soutenu depuis 2009 par l'\emph{Open Information Security Foundation},
+Suricata reprend le principe des règles de Snort mais il est multithread dès
+l'origine~\cite{web:suricata}. Sa sortie au format JSON (\emph{EVE}) regroupe alertes et
+métadonnées de protocoles, ce qui facilite l'envoi vers un SIEM ou vers Kafka.
+
+\paragraph{Zeek (ex-Bro).} Conçu par Paxson~\cite{paxson1999}, Zeek n'est pas un IDS à
+signatures classique : il analyse les protocoles et produit des journaux détaillés (connexions,
+DNS, HTTP, etc.), sur lesquels on écrit des scripts de détection~\cite{web:zeek}. Il ne fournit
+ni stockage ni visualisation.
+
+\paragraph{Études comparatives.} Plusieurs travaux comparent ces outils. Shah et
+Issac~\cite{shah2018} mesurent, sur un réseau à 10~Gbit/s, que Snort perd plus de paquets que
+Suricata, qui consomme en revanche plus de processeur et de mémoire ; ils relèvent aussi le
+nombre élevé de fausses alertes de Snort et proposent de le réduire avec un module
+d'apprentissage automatique. Park et Ahn~\cite{park2017} ainsi que Waleed \emph{et
+al.}~\cite{waleed2022} comparent les performances et les capacités de détection de Snort,
+Suricata et Zeek. Hu \emph{et al.}~\cite{hu2020} concluent qu'à 100~Gbit/s ni Snort ni Suricata
+ne tiennent la charge avec les méthodes de capture existantes. Le tableau~\ref{tab:nids} résume
+la comparaison.
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des principaux NIDS open source}
+\label{tab:nids}
+\small
+\begin{tabularx}{\linewidth}{l X X X}
+\toprule
+ & \textbf{Snort} & \textbf{Suricata} & \textbf{Zeek} \\
+\midrule
+Méthode        & Signatures & Signatures, analyse de protocoles & Analyse de protocoles, scripts \\
+Unité analysée & Paquet & Paquet et flux & Connexion, journaux \\
+Parallélisme   & Multithread depuis la v3 & Multithread natif & Grappe de processus \\
+Passage à l'échelle & Vertical (une sonde) & Vertical (une sonde) & Par ajout de processus \\
+Historique     & Fichiers locaux & Fichiers JSON & Journaux \\
+Limite principale & Attaques connues seulement, fausses alertes & Consommation de ressources &
+  Expertise nécessaire, pas de stockage \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Les plateformes SIEM}
+Un SIEM (\emph{Security Information and Event Management}) centralise les journaux et les
+alertes de nombreuses sources, puis applique des règles de corrélation.
+
+\begin{itemize}
+  \item \textbf{Wazuh} est une plateforme libre qui réunit un agent installé sur les machines
+        et trois composants centraux : serveur d'analyse, indexeur et tableau de
+        bord~\cite{web:wazuh}. Elle est orientée hôtes et journaux ; la détection réseau passe
+        par l'intégration d'un NIDS comme Suricata.
+  \item \textbf{Security Onion} est une distribution qui assemble Suricata, Zeek et la pile
+        Elastic, et qui peut se déployer en grille de plusieurs nœuds~\cite{web:securityonion}.
+        C'est un assemblage d'outils, lourd en ressources.
+  \item \textbf{Elastic Security} est le SIEM construit sur Elasticsearch et Kibana. Il offre
+        la recherche plein texte, les tableaux de bord et un passage à l'échelle horizontal.
+        Elasticsearch reste toutefois un moteur d'indexation, pas un moteur de calcul sur des
+        fenêtres de temps.
+  \item \textbf{Splunk Enterprise Security} et \textbf{IBM QRadar} sont des SIEM commerciaux.
+        Leur code est fermé et leur coût est élevé : ils ne conviennent pas à un projet
+        académique reproductible.
+\end{itemize}
+
+\subsection{Les plateformes Big Data de sécurité}
+Deux projets de la fondation Apache ont cherché à appliquer les technologies Big Data à la
+sécurité. \textbf{Apache Metron}, issu du projet OpenSOC de Cisco, ingérait les événements de
+sécurité dans Kafka, les enrichissait avec Storm et les stockait dans HBase. C'est le projet le
+plus proche du nôtre par son architecture, mais il a été retiré en 2020~\cite{web:metron}.
+\textbf{Apache Spot}, plateforme de télémétrie réseau sur Hadoop, est entré en incubation en
+2016 et en a été retiré en 2023, sans jamais devenir un projet à part
+entière~\cite{web:spot}. Ces deux projets ont validé l'idée d'une chaîne « journal distribué,
+moteur de flux, stockage distribué », mais ils ne sont plus maintenus et reposaient sur une
+génération d'outils (Storm, Hadoop) aujourd'hui remplacée.
+
+\subsection{Synthèse et critique de l'existant}
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des solutions existantes}
+\label{tab:existant}
+\small
+\begin{tabularx}{\linewidth}{l l X X X}
+\toprule
+\textbf{Solution} & \textbf{Type} & \textbf{Détection} & \textbf{Passage à l'échelle} & \textbf{Limite principale} \\
+\midrule
+Snort          & NIDS & Signatures & Vertical & Attaques connues, pas d'historique \\
+Suricata       & NIDS & Signatures & Vertical & Pas de stockage distribué \\
+Zeek           & Analyseur & Scripts & Grappe & Ni stockage ni visualisation \\
+Wazuh          & SIEM (hôtes) & Règles sur journaux & Plusieurs nœuds & Pas de NIDS intégré \\
+Security Onion & Distribution & Suricata, Zeek & Grille & Assemblage lourd \\
+Elastic Security & SIEM & Règles & Horizontal & Pas de calcul sur fenêtres \\
+Splunk, QRadar & SIEM & Corrélation & Horizontal & Fermés et coûteux \\
+Apache Metron  & Big Data & Règles, profils & Horizontal & Retiré en 2020 \\
+Apache Spot    & Big Data & Analyse par lots & Hadoop & Retiré en 2023 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+L'étude de l'existant fait ressortir cinq insuffisances :
+\begin{enumerate}
+  \item \textbf{Une détection limitée au connu.} Snort et Suricata reposent sur des signatures :
+        ils ne voient pas une attaque sans règle correspondante.
+  \item \textbf{Un passage à l'échelle vertical.} Une sonde est liée à une machine. Quand le
+        débit augmente, elle perd des paquets~\cite{shah2018,hu2020}.
+  \item \textbf{Pas d'historique distribué.} Les sondes écrivent dans des fichiers locaux ;
+        l'analyse a posteriori de millions de flux demande une autre plateforme.
+  \item \textbf{Des SIEM dépendants de sources externes.} Ils corrèlent des événements déjà
+        produits par d'autres outils et ne calculent pas eux-mêmes d'indicateurs sur les flux.
+  \item \textbf{Des plateformes Big Data de sécurité abandonnées.} Metron et Spot ne sont plus
+        maintenus.
+\end{enumerate}
+Aucune solution libre et maintenue n'offre donc, sous une forme simple à reproduire, la chaîne
+complète : ingestion fiable, calcul distribué sur fenêtres de temps, stockage adapté à chaque
+usage et visualisation. C'est cette chaîne que notre projet construit.
+
+% =====================================================================
+\section{État de l'art}
+
+\subsection{Jeux de données pour l'évaluation des IDS}
+Évaluer un IDS demande un trafic dont on connaît la vérité : quels flux sont des attaques. Ring
+\emph{et al.}~\cite{ring2019} recensent les jeux de données publics et proposent une grille de
+propriétés pour les comparer. Le tableau~\ref{tab:datasets} présente les plus cités.
+
+\begin{table}[H]
+\centering
+\caption{Jeux de données publics de détection d'intrusions}
+\label{tab:datasets}
+\small
+\begin{tabularx}{\linewidth}{l c X}
+\toprule
+\textbf{Jeu de données} & \textbf{Année} & \textbf{Caractéristiques et limites} \\
+\midrule
+KDD Cup 99 / NSL-KDD~\cite{tavallaee2009} & 1999 / 2009 &
+  Très utilisé mais ancien (trafic de 1998). Tavallaee \emph{et al.} montrent que 78~\% des
+  enregistrements d'apprentissage de KDD~99 sont des doublons ; NSL-KDD les supprime. \\
+UNSW-NB15~\cite{moustafa2015} & 2015 &
+  Trafic plus moderne, 9 familles d'attaques, environ 2,5 millions d'enregistrements. Les
+  attaques sont générées par un outil de simulation. \\
+CIC-IDS2017~\cite{sharafaldin2018} & 2017 &
+  Cinq jours de trafic, plus de 2,8 millions de flux extraits avec CICFlowMeter, attaques
+  récentes (DoS, DDoS, force brute, web, botnet, scan de ports). \\
+CSE-CIC-IDS2018 & 2018 &
+  Même méthode que CIC-IDS2017, à plus grande échelle : dix jours, plus de 16 millions de
+  flux, sept scénarios d'attaque, infrastructure d'environ 500 machines hébergée sur AWS. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Critiques de CIC-IDS2017 et CSE-CIC-IDS2018.} Ces deux jeux sont les plus utilisés
+aujourd'hui, mais plusieurs audits récents ont montré qu'ils contiennent des erreurs. Engelen
+\emph{et al.}~\cite{engelen2021} analysent toute la chaîne de création de CIC-IDS2017 : l'outil
+CICFlowMeter coupe mal les connexions TCP, ce qui crée des fragments de flux artificiels (un
+quart du jeu de données), et l'étiquetage repose seulement sur l'adresse IP et la plage horaire.
+Lanvin \emph{et al.}~\cite{lanvin2023} relèvent d'autres défauts de capture et d'étiquetage et
+montrent que leur correction change nettement les performances mesurées. Liu \emph{et
+al.}~\cite{liu2022} étendent l'audit à CSE-CIC-IDS2018 : certaines attaques visaient un port
+fermé et n'ont donc pas eu d'effet réel, des flux DDoS sont rangés sous la mauvaise étiquette,
+et les étiquettes « Infiltration » sont en grande partie erronées. Enfin, le survey de Leevy et
+Khoshgoftaar~\cite{leevy2020}, consacré aux travaux sur CSE-CIC-IDS2018, note que les
+attaques ne représentent qu'environ 17~\% des flux et que la plupart des travaux ne traitent
+pas ce déséquilibre.
+
+\paragraph{Notre choix.} Nous avons retenu \textbf{CSE-CIC-IDS2018} pour trois raisons : c'est
+le plus volumineux, donc le plus pertinent pour un projet Big Data ; ses attaques sont récentes
+et variées ; ses flux sont horodatés, ce qui permet de les rejouer dans l'ordre chronologique
+pour simuler un trafic en temps réel. Ses défauts connus sont pris en compte dans l'analyse des
+résultats (chapitre~5) : les étiquettes sont une vérité terrain imparfaite.
+
+\subsection{Détection par apprentissage automatique}
+L'apprentissage automatique est l'approche la plus étudiée~\cite{buczak2016,khraisat2019}. Sur
+CSE-CIC-IDS2018, Ferrag \emph{et al.}~\cite{ferrag2020} comparent sept modèles d'apprentissage
+profond, et Karatas \emph{et al.}~\cite{karatas2020} six classifieurs classiques après
+rééquilibrage des classes. Les taux de réussite annoncés dans cette littérature sont très
+élevés, souvent supérieurs à 97~\%.
+
+Ces résultats sont à relativiser, pour quatre raisons :
+\begin{itemize}
+  \item Leevy et Khoshgoftaar~\cite{leevy2020} jugent les meilleurs scores publiés
+        « anormalement élevés » et y voient un possible sur-apprentissage.
+  \item Les mesures globales cachent les classes rares : dans l'étude d'Engelen \emph{et
+        al.}~\cite{engelen2021}, l'exactitude globale reste à 0,99 alors que le score F1 de la
+        classe Bot n'est que de 0,60 avant correction des données.
+  \item D'hooge \emph{et al.}~\cite{dhooge2020} entraînent des modèles sur CIC-IDS2017 et les
+        testent sur CSE-CIC-IDS2018, et inversement : un excellent résultat sur un jeu ne
+        garantit pas un bon résultat sur l'autre.
+  \item Sommer et Paxson~\cite{sommer2010} ont montré, dès 2010, l'écart entre les résultats
+        de laboratoire de l'apprentissage automatique et son usage réel en détection
+        d'intrusions : coût élevé des erreurs, alertes difficiles à interpréter, trafic très
+        variable.
+\end{itemize}
+De plus, ces travaux évaluent presque toujours le modèle \emph{hors ligne}, sur un fichier, sans
+contrainte de débit ni de latence. Ils ne disent pas si la détection tient en temps réel.
+
+\subsection{Détection par seuils et par statistiques}
+\label{sec:seuils}
+Une autre famille de méthodes calcule des indicateurs simples sur des intervalles de temps et
+les compare à des seuils. Wang \emph{et al.}~\cite{wang2002} détectent les inondations SYN à
+partir du déséquilibre entre paquets d'ouverture et de fermeture de connexion, avec une
+statistique cumulée (CUSUM) peu coûteuse. Jung \emph{et al.}~\cite{jung2004} étudient la
+détection des scans de ports : ils montrent qu'une règle du type « $N$ destinations en $T$
+secondes » peut être contournée en ralentissant le scan et produit des fausses alertes, et
+proposent un test séquentiel fondé sur les connexions échouées. Lakhina \emph{et
+al.}~\cite{lakhina2005} utilisent l'entropie des adresses et des ports par intervalle de temps
+pour révéler des anomalies invisibles aux seuls volumes.
+
+Ces méthodes ont trois qualités utiles à un traitement en flux : elles sont \textbf{simples},
+\textbf{peu coûteuses} et \textbf{explicables} (une alerte dit quel indicateur a dépassé quel
+seuil). Leur limite est connue : un seuil fixe ne voit que les attaques \emph{massives} et
+dépend de son réglage. Notre projet s'inscrit dans cette famille et répond à la question du
+réglage en calibrant les seuils sur le trafic normal de l'historique.
+
+\subsection{Détection d'intrusions et technologies Big Data}
+\label{sec:travaux}
+
+\paragraph{Surveys.} Zuech \emph{et al.}~\cite{zuech2015} ont posé le problème de la détection
+d'intrusions face aux données massives et hétérogènes. Ullah et Babar~\cite{ullah2019} passent
+en revue 74 systèmes d'analyse de sécurité Big Data sous l'angle de l'architecture ; ils
+relèvent que les choix d'architecture annoncés (performance, fiabilité, passage à l'échelle)
+sont rarement évalués par des mesures.
+
+\paragraph{Spark utilisé en mode batch.} Une première génération de travaux utilise Spark pour
+accélérer l'apprentissage sur des fichiers : Gupta et Kulariya~\cite{gupta2016} et Othman
+\emph{et al.}~\cite{othman2018} sur KDD~99, Belouch \emph{et al.}~\cite{belouch2018} sur
+UNSW-NB15, Faker et Dogdu~\cite{faker2019} sur UNSW-NB15 et CIC-IDS2017. Plus proche de nous,
+Hagar et Gawali~\cite{hagar2022} appliquent Spark MLlib et des réseaux de neurones à
+CSE-CIC-IDS2018 ; l'évaluation reste hors ligne, sur une seule machine, sans mesure de latence
+ni de débit. Morfino et Rampone~\cite{morfino2020} visent le « quasi temps réel » pour l'Internet
+des objets, mais sans mettre en \oe uvre de traitement en flux.
+
+\paragraph{Détection en flux.} Peu de travaux traitent réellement un flux. Hafsa et
+Jemili~\cite{hafsa2019} utilisent Spark Structured Streaming sur le cloud Azure et mesurent un
+débit (environ 80~000 lignes par seconde avec trois nœuds), mais ni Kafka ni la latence. Lopez
+\emph{et al.}~\cite{lopez2019} proposent CATRACA, un système de détection fondé sur Spark
+Streaming. Patil \emph{et al.}~\cite{patil2022} construisent la chaîne la plus proche de la
+nôtre, Kafka puis Spark Streaming puis HDFS, pour classer les attaques DDoS du jeu CICDDoS2019 ;
+ils ne mesurent ni la latence ni le débit, et ne proposent pas de visualisation. Alghamdi et
+Bellaïche~\cite{alghamdi2023} placent un ensemble de réseaux de neurones dans une architecture
+Lambda. Kajiura et Nakamura~\cite{kajiura2024} assemblent Zeek, Kafka, Kafka Streams et
+Elasticsearch sur une grappe de neuf nœuds et sont parmi les rares à mesurer à la fois le débit
+(environ 20~000 sessions par seconde) et la latence de bout en bout (environ 350~ms) ; la
+tolérance aux pannes n'est pas évaluée. Enfin, de Oliveira \emph{et al.}~\cite{oliveira2025}
+séparent l'ingestion (Kafka) de l'inférence (Spark) et mesurent le débit sur plusieurs jeux de
+données.
+
+\begin{table}[H]
+\centering
+\caption{Synthèse des travaux combinant détection d'intrusions et Big Data}
+\label{tab:travaux}
+\small
+\begin{tabularx}{\linewidth}{l l l c X}
+\toprule
+\textbf{Référence} & \textbf{Technologies} & \textbf{Données} & \textbf{Flux} & \textbf{Limite principale} \\
+\midrule
+Othman 2018~\cite{othman2018}   & Spark MLlib & KDD 99 & Non & Données anciennes, batch \\
+Hagar 2022~\cite{hagar2022}     & Spark MLlib, Keras & CSE-CIC-IDS2018 & Non & Hors ligne, une machine \\
+Morfino 2020~\cite{morfino2020} & Spark MLlib & Kitsune & Non & Une seule attaque \\
+Hafsa 2019~\cite{hafsa2019}     & Structured Streaming & MAWILab & Oui & Ni Kafka ni latence \\
+Lopez 2019~\cite{lopez2019}     & Spark Streaming & Trois jeux & Oui & Lié à un réseau virtualisé (NFV) \\
+Patil 2022~\cite{patil2022}     & Kafka, Spark, HDFS & CICDDoS2019 & Oui & Ni latence ni débit \\
+Kajiura 2024~\cite{kajiura2024} & Kafka Streams, Elastic & UNSW-NB15 & Oui & Pannes non testées \\
+Oliveira 2025~\cite{oliveira2025} & Kafka, Spark & Trois jeux & Oui & Centré sur le débit d'inférence \\
+\midrule
+\textbf{Notre projet} & Kafka, Spark, NoSQL, Elastic & CSE-CIC-IDS2018 & Oui & Règles à seuils (pas de ML) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Constats.} Quatre lacunes ressortent de cette littérature :
+\begin{enumerate}
+  \item beaucoup de travaux dits « Big Data » sont en réalité du \textbf{batch} : Spark y sert à
+        accélérer l'apprentissage sur des fichiers ;
+  \item la \textbf{latence de bout en bout} est presque toujours absente des mesures ;
+  \item la \textbf{tolérance aux pannes} est affirmée mais rarement testée ;
+  \item la chaîne s'arrête souvent à un seul stockage, sans \textbf{visualisation} ni
+        séparation entre historique et état temps réel.
+\end{enumerate}
+
+% =====================================================================
+\section{Architectures et technologies Big Data}
+
+\subsection{Architectures Lambda et Kappa}
+Proposée par Marz~\cite{marz2015}, l'\textbf{architecture Lambda} sépare trois couches : une
+\emph{couche batch} qui calcule des vues complètes et exactes sur tout l'historique, une
+\emph{couche de vitesse} qui traite les données récentes en temps réel, et une \emph{couche de
+service} qui répond aux requêtes. Son inconvénient est de devoir maintenir deux traitements
+distincts. Kreps~\cite{kreps2014} propose avec l'\textbf{architecture Kappa} de tout traiter
+comme un flux : les données sont conservées dans un journal distribué et un retraitement
+consiste à relire ce journal.
+
+Notre système s'inspire de l'architecture Lambda, mais limite son inconvénient : Spark sert à la
+fois au batch et au streaming, avec la même API (DataFrames). La couche batch nettoie
+l'historique et sert à calibrer les seuils ; la couche de vitesse applique ces seuils en temps
+réel.
+
+\subsection{Ingestion des données}
+\textbf{Apache Kafka}~\cite{kreps2011} est un journal distribué, partitionné et répliqué, conçu
+chez LinkedIn pour collecter de gros volumes d'événements. Dobbelaere et
+Esmaili~\cite{dobbelaere2017} le comparent à RabbitMQ : RabbitMQ achemine chaque message vers
+des files et le supprime une fois consommé, alors que Kafka ajoute les messages à un journal
+persistant que les consommateurs peuvent relire. Pour un IDS qui ne doit perdre aucun flux,
+même si le traitement tombe en panne, cette possibilité de relecture est décisive.
+
+\subsection{Traitement en flux}
+Le tableau~\ref{tab:streaming} compare les trois principaux moteurs. Ils ont fait l'objet de
+bancs d'essai publiés~\cite{chintapalli2016,karimov2018}.
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des moteurs de traitement en flux}
+\label{tab:streaming}
+\small
+\begin{tabularx}{\linewidth}{l X X X}
+\toprule
+ & \textbf{Apache Storm}~\cite{toshniwal2014} & \textbf{Spark Structured Streaming}~\cite{armbrust2018} & \textbf{Apache Flink}~\cite{carbone2015} \\
+\midrule
+Modèle & Événement par événement & Micro-lots & Événement par événement \\
+Latence & Très faible (ms) & Faible (centaines de ms à quelques s) & Très faible (ms) \\
+Garantie & Au moins une fois & Exactement une fois (checkpoints) & Exactement une fois \\
+Batch avec le même moteur & Non & Oui & Oui \\
+Fenêtres, watermarks & Limités & Oui & Oui \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Nous avons choisi \textbf{Spark Structured Streaming}. Flink offre une latence plus faible, mais
+une latence de quelques secondes suffit à un IDS, et Spark apporte un avantage décisif : le même
+moteur et le même langage servent au batch sur l'historique et à la détection en temps
+réel~\cite{zaharia2016}. Ses checkpoints permettent de reprendre après une panne sans perdre de
+flux.
+
+\subsection{Stockage}
+\paragraph{Format de fichier.} \textbf{Apache Parquet} est un format en colonnes, compressé,
+inspiré du système Dremel de Google~\cite{melnik2010}. Une requête ne lit que les colonnes dont
+elle a besoin, ce qui convient à un jeu de données de 80 attributs dont la détection n'utilise
+qu'une dizaine.
+
+\paragraph{Bases NoSQL.} Les bases relationnelles supportent mal les écritures massives et
+continues. Les bases NoSQL se répartissent en quatre familles (tableau~\ref{tab:nosql}).
+
+\begin{table}[H]
+\centering
+\caption{Familles de bases NoSQL}
+\label{tab:nosql}
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+\textbf{Famille} & \textbf{Exemples} & \textbf{Point fort} \\
+\midrule
+Clé-valeur      & Redis          & Accès en mémoire très rapide, compteurs, cache \\
+Orientée colonnes & Cassandra, HBase & Écritures massives, séries temporelles, réplication \\
+Document        & MongoDB, Elasticsearch & Schéma souple, documents JSON, recherche \\
+Graphe          & Neo4j          & Relations entre entités \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Cassandra}~\cite{lakshman2010} est conçue pour des écritures très nombreuses, sans point
+de défaillance unique : elle convient à l'historique des mesures et des alertes. Le banc d'essai
+YCSB~\cite{cooper2010} est la référence pour comparer ce type de bases. \textbf{Redis} garde
+les données en mémoire : il convient à l'état temps réel (dernières alertes, compteurs, seuils
+actifs). HBase aurait pu remplacer Cassandra, mais il dépend de HDFS et de ZooKeeper, ce qui
+alourdit le déploiement.
+
+\subsection{Recherche et visualisation}
+\textbf{Elasticsearch} indexe des documents JSON pour la recherche et les agrégations, et
+\textbf{Kibana} construit des tableaux de bord dessus. Ensemble, ils forment la base de
+plusieurs SIEM open source (Wazuh, Security Onion). Grafana est une alternative orientée
+métriques, moins adaptée à la recherche dans les alertes.
+
+% =====================================================================
+\section{Positionnement de notre projet}
+Le tableau~\ref{tab:positionnement} situe notre projet par rapport aux approches présentées.
+
+\begin{table}[H]
+\centering
+\caption{Positionnement du projet}
+\label{tab:positionnement}
+\small
+\begin{tabularx}{\linewidth}{X c c c c}
+\toprule
+\textbf{Critère} & \textbf{NIDS classique} & \textbf{ML hors ligne} & \textbf{SIEM} & \textbf{Notre projet} \\
+\midrule
+Détection en temps réel          & Oui & Non & Oui & Oui \\
+Passage à l'échelle horizontal   & Non & Non & Variable & Oui \\
+Analyse de l'historique complet  & Non & Oui & Oui & Oui \\
+Reprise sans perte après panne, testée & Non & -- & Variable & Oui \\
+Latence et débit mesurés         & Variable & Non & Variable & Oui \\
+Alertes explicables              & Oui & Rarement & Oui & Oui \\
+Détection des attaques discrètes & Si signature & Oui & Variable & Non \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Notre contribution est une chaîne complète et reproductible qui répond aux quatre lacunes
+relevées dans la section~\ref{sec:travaux} : elle traite réellement un flux (CSE-CIC-IDS2018
+rejoué dans Kafka), elle mesure la latence de bout en bout et le débit, elle teste la reprise
+après panne, et elle sépare l'historique (Cassandra), l'état temps réel (Redis) et la recherche
+avec visualisation (Elasticsearch et Kibana). Elle ne cherche pas à remplacer un NIDS par
+signatures ni à battre les modèles d'apprentissage : ses règles à seuils servent de base
+simple et explicable, dont nous mesurons honnêtement les limites.
+
+% ---------------------------------------------------------------------
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+L'étude de l'existant a montré que les sondes classiques sont efficaces au point de capture
+mais ne sont pas conçues pour analyser des millions de flux à grande échelle, que les SIEM
+dépendent de sources externes, et que les plateformes Big Data de sécurité libres ont été
+abandonnées. L'état de l'art a montré que les travaux par apprentissage automatique sont
+rarement évalués en temps réel, sur des jeux de données dont les étiquettes sont imparfaites,
+et que les systèmes en flux publiés mesurent peu la latence et la tolérance aux pannes. Ces
+constats justifient nos choix : CSE-CIC-IDS2018, Kafka pour l'ingestion, Spark pour le batch et
+le streaming, Cassandra et Redis pour le stockage, Elasticsearch et Kibana pour la
+visualisation. Le chapitre suivant présente la conception détaillée du système.

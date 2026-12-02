@@ -26,7 +26,7 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_NUM_PARTITIONS: 3
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
-      KAFKA_LOG_RETENTION_HOURS: 24       # Spark peut relire 24 h de messages après une panne
+      KAFKA_LOG_RETENTION_HOURS: 6        # Spark peut relire 6 h de messages après une panne (limite l'espace disque)
       KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
 
   # Crée les topics au démarrage (sinon Spark échoue s'il démarre avant le producteur)

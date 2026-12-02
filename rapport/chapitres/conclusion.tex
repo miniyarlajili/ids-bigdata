@@ -1,0 +1,68 @@
+% =====================================================================
+%  Conclusion générale
+% =====================================================================
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\markboth{Conclusion générale}{}
+
+Ce projet avait pour but de concevoir et de réaliser une architecture Big Data capable de
+détecter des cyberattaques en temps réel dans un trafic réseau à fort débit, sans perdre de
+données et en limitant les fausses alertes.
+
+\section*{Bilan du travail réalisé}
+Les cinq objectifs du cahier des charges sont atteints.
+\begin{enumerate}
+  \item \textbf{Traitement batch.} Spark a nettoyé l'historique complet de CSE-CIC-IDS2018 :
+        16,2~millions de lignes brutes, 15,7~millions de flux propres, convertis de 6,9~Go de
+        CSV en 2,0~Go de Parquet en 16~minutes.
+  \item \textbf{Simulation du trafic.} Le producteur rejoue les flux dans Kafka dans l'ordre
+        chronologique, au débit demandé, de 1~000 à près de 10~000 flux par seconde.
+  \item \textbf{Détection en temps réel.} Spark Structured Streaming calcule des indicateurs sur
+        des fenêtres glissantes de 10~secondes et applique trois familles de règles : DDoS/DoS,
+        force brute et scan de ports. Les seuils sont calibrés sur le trafic normal de
+        l'historique et réglables dans un fichier de configuration.
+  \item \textbf{Stockage et visualisation.} Les résultats sont écrits dans trois bases NoSQL
+        de familles différentes, chacune pour un usage : Cassandra pour l'historique, Redis pour
+        l'état temps réel, Elasticsearch pour la recherche. Un tableau de bord Kibana affiche
+        le trafic et les alertes en continu.
+  \item \textbf{Évaluation.} Le système a été évalué sur huit rejeux couvrant les types
+        d'attaques du jeu de données, puis en performance et en tolérance aux pannes
+        (chapitre~5).
+\end{enumerate}
+
+\section*{Principaux résultats}
+\resultatsConclusion
+
+\section*{Apports du projet}
+Sur le plan technique, ce projet nous a permis de mettre en pratique toute la chaîne Big Data :
+ingestion avec Kafka, traitement distribué par lots et en flux avec Spark, modélisation orientée
+requêtes avec Cassandra, structures en mémoire avec Redis, indexation avec Elasticsearch et
+déploiement par conteneurs. Il nous a surtout appris que la difficulté n'est pas d'assembler les
+outils, mais de garantir la justesse des résultats : fenêtres et retards, reprise après panne,
+écritures idempotentes, évaluation honnête séparée de la détection.
+
+\section*{Limites}
+Le système a des limites que nous avons mesurées et non cachées. Des règles à seuils ne
+détectent que les attaques massives : les attaques lentes ou discrètes leur échappent. Le
+trafic est rejoué à partir d'un enregistrement, et non capturé sur un réseau réel. Les
+étiquettes du jeu de données, qui servent de vérité terrain, contiennent des erreurs connues.
+Enfin, les mesures de performance ont été faites sur un seul poste : elles montrent le
+fonctionnement de l'architecture, pas sa capacité maximale.
+
+\section*{Perspectives}
+Plusieurs suites sont possibles :
+\begin{itemize}
+  \item \textbf{ajouter un modèle d'apprentissage automatique} (par exemple une forêt aléatoire
+        entraînée avec Spark MLlib sur le Parquet nettoyé) et l'appliquer dans le même flux,
+        à côté des règles, pour détecter les attaques discrètes ;
+  \item \textbf{enrichir les règles} avec des indicateurs moins faciles à contourner : part de
+        connexions échouées, entropie des adresses et des ports, statistiques cumulées ;
+  \item \textbf{adapter les seuils automatiquement}, en les recalculant périodiquement à partir
+        du trafic récent et en les publiant dans Redis ;
+  \item \textbf{déployer sur une vraie grappe} (plusieurs brokers Kafka, plusieurs workers
+        Spark, Cassandra répliquée) pour mesurer le passage à l'échelle ;
+  \item \textbf{brancher une capture réelle}, en remplaçant le producteur par une sonde comme
+        Zeek ou Suricata qui publierait ses flux dans Kafka ;
+  \item \textbf{automatiser la réponse}, un service abonné au topic \texttt{ids-alerts}
+        pouvant bloquer une adresse ou prévenir un administrateur.
+\end{itemize}

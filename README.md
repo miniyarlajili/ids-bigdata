@@ -1,7 +1,8 @@
 # Analyse Big Data pour la détection en temps réel des cyberattaques dans les réseaux informatiques
 
 Pipeline : **CSE-CIC-IDS2018 → Kafka → Spark Structured Streaming → Cassandra + Redis + Elasticsearch → Kibana**,
-avec un traitement batch Spark de l'historique (nettoyage, Parquet, statistiques, calibrage des seuils).
+avec un traitement batch Spark de l'historique (nettoyage, Parquet, statistiques, calibrage des seuils)
+et une évaluation chiffrée (détection, fausses alertes, débit, latence, reprise après panne).
 
 | Brique | Rôle |
 |---|---|
@@ -15,31 +16,44 @@ avec un traitement batch Spark de l'historique (nettoyage, Parquet, statistiques
 
 ```
 ids-bigdata/
-├── docker-compose.yml          # tout l'environnement en une commande
-├── config/detection_rules.yaml # seuils des règles (modifiables sans toucher au code)
+├── docker-compose.yml             # tout l'environnement en une commande
+├── config/
+│   ├── detection_rules.yaml       # seuils des règles (modifiables sans toucher au code)
+│   └── cassandra/schema.cql       # tables Cassandra
 ├── spark/
-│   ├── Dockerfile              # image Spark 3.5.3 + pandas/matplotlib
-│   ├── batch/clean_and_stats.py   # phase 1 : nettoyage + Parquet + statistiques
-│   └── streaming/detect.py     # phase 2 : détection temps réel (Kafka → règles → Elasticsearch)
-├── producer/producer.py        # rejeu du trafic dans Kafka (débit réglable)
-├── scripts/download_sample.sh  # téléchargement d'un jour du dataset
-├── data/raw/                   # CSV bruts (non versionnés)
-├── data/processed/             # Parquet propres (non versionnés)
-├── reports/                    # statistiques et graphiques générés
-└── kibana/                     # export du tableau de bord (à venir)
+│   ├── Dockerfile                 # image Spark 3.5.3 + connecteur Kafka + clients ES/Cassandra/Redis
+│   ├── batch/clean_and_stats.py   # nettoyage + Parquet + statistiques
+│   └── streaming/detect.py        # détection temps réel (Kafka → règles → ES, Cassandra, Redis, Kafka)
+├── producer/
+│   ├── producer.py                # rejeu du trafic dans Kafka (débit réglable)
+│   └── synthetic_scan.py          # scan de ports synthétique (absent du jeu de données)
+├── evaluation/
+│   ├── run_campaign.py            # rejoue plusieurs journées et note les horaires
+│   ├── evaluate.py                # taux de détection, fausses alertes, précision par attaque
+│   ├── perf.py                    # débit et latence d'un rejeu
+│   └── fault_test.py              # panne de Spark en plein rejeu, puis reprise
+├── kibana/                        # tableau de bord (build_dashboard.py + dashboard.ndjson)
+├── scripts/                       # téléchargement, test de performance, statistiques vers Cassandra
+├── reports/                       # statistiques, graphiques et résultats d'évaluation
+├── docs/                          # GUIDE_PROJET.md (explications), DEMO.md (soutenance)
+├── rapport/                       # rapport LaTeX
+└── data/                          # CSV bruts et Parquet (non versionnés)
 ```
 
 ## Avancement
 
-| Étape (projet final) | Contenu | État |
+| Étape | Contenu | État |
 |---|---|---|
-| 1. Conception | Architecture, justification des choix, modélisation des données, points critiques | ✅ dossier de conception |
-| 2. Déploiement | Nettoyage batch + Parquet + statistiques | ✅ code prêt |
-| 2. Déploiement | Producteur Kafka (rejeu chronologique, débit réglable) | ✅ code prêt |
-| 2. Déploiement | Spark Structured Streaming + règles DDoS / scan / brute force + Elasticsearch | ✅ testé (latence ~2 s, reprise sans perte) |
-| 2. Déploiement | Tableau de bord Kibana | ⏳ |
-| 3. Intégration NoSQL | Cassandra + Redis (services et schéma prêts), écriture depuis Spark | ⏳ |
-| 4. Tests | Performance (débit, latence) et tolérance aux pannes (RTO) | ⏳ |
+| 1. Conception | Architecture, justification des choix, modélisation des données | ✅ |
+| 2. Déploiement | Batch Spark : nettoyage, Parquet, statistiques (15,7 M de flux) | ✅ |
+| 2. Déploiement | Producteur Kafka (rejeu chronologique, débit réglable) | ✅ |
+| 2. Déploiement | Spark Structured Streaming : règles DDoS/DoS, force brute, scan de ports | ✅ |
+| 2. Déploiement | Tableau de bord Kibana | ✅ |
+| 3. Intégration NoSQL | Cassandra (historique) et Redis (état temps réel) écrits par le streaming | ✅ |
+| 4. Tests | Évaluation de la détection, performance (débit, latence), reprise après panne | ✅ résultats dans `reports/` |
+
+Pour comprendre le projet pas à pas : **[docs/GUIDE_PROJET.md](docs/GUIDE_PROJET.md)**.
+Pour la soutenance : **[docs/DEMO.md](docs/DEMO.md)**.
 
 ---
 
@@ -199,10 +213,13 @@ docker compose exec redis redis-cli HGETALL ids:thresholds
 
 ## Étape 8 — Détection en temps réel (Spark Structured Streaming)
 
-Démarrer la chaîne (Cassandra et Redis peuvent rester arrêtés, ils ne servent pas ici) :
+Démarrer la chaîne :
 ```bash
-docker compose up -d kafka kafka-init spark-master spark-worker elasticsearch kibana
+docker compose up -d kafka kafka-init spark-master spark-worker elasticsearch kibana cassandra redis
 ```
+Cassandra et Redis sont facultatifs : s'ils sont arrêtés (manque de mémoire), la détection
+l'indique au démarrage et continue avec Elasticsearch seul. La première fois, créer le schéma
+Cassandra (étape 7).
 `kafka-init` crée les topics `network-flows` (3 partitions) et `ids-alerts`, puis s'arrête.
 
 Lancer la détection (terminal 1, elle tourne en continu, Ctrl+C pour l'arrêter) :
@@ -211,7 +228,9 @@ docker compose exec spark-master spark-submit --master spark://spark-master:7077
 ```
 - `--sink console` : affiche les alertes au lieu de les envoyer à Elasticsearch (test rapide) ;
 - `--reset` : efface les checkpoints (repartir de zéro) ; sans cette option, Spark reprend
-  exactement là où il s'était arrêté (aucun flux perdu ni compté deux fois).
+  exactement là où il s'était arrêté (aucun flux perdu ni compté deux fois) ;
+- `--no-nosql` : n'écrit pas dans Cassandra ni Redis ;
+- `--replay-rate 2000` : adapte les seuils à un rejeu à 2 000 flux/s.
 
 Rejouer du trafic (terminal 2). `--start-time` démarre juste avant une attaque :
 
@@ -221,7 +240,7 @@ Rejouer du trafic (terminal 2). `--start-time` démarre juste avant une attaque 
 | FTP-BruteForce | `python producer/producer.py --date 2018-02-14 --start-time 10:32 --limit 40000` |
 | DoS Hulk | `python producer/producer.py --date 2018-02-16 --start-time 01:44 --limit 40000` |
 | DDoS HOIC | `python producer/producer.py --date 2018-02-21 --start-time 02:10 --limit 60000` |
-| DDoS LOIC-HTTP | `python producer/producer.py --date 2018-02-20 --start-time 01:13 --limit 60000` |
+| DDoS LOIC-HTTP | `python producer/producer.py --date 2018-02-20 --start-time 10:00 --limit 60000` |
 
 Les résultats arrivent dans 3 index Elasticsearch :
 - `ids-traffic` : trafic global seconde par seconde (flux, paquets, latence) ;
@@ -233,8 +252,62 @@ Vérifier : `curl "localhost:9200/_cat/indices/ids-*?v"`
 Les seuils sont dans `config/detection_rules.yaml` (calibrés pour 1 000 flux/s). Pour rejouer plus vite,
 changer `replay_rate` : les seuils sont mis à l'échelle automatiquement.
 
+Les mêmes résultats sont écrits dans les bases NoSQL :
+```bash
+# Cassandra : historique (une table par question)
+docker compose exec cassandra cqlsh -e "SELECT alert_time, dst_port, severity, metric_value, threshold FROM ids.alerts_by_type WHERE alert_type='BruteForce' AND day=toDate(now()) LIMIT 5"
+docker compose exec cassandra cqlsh -e "SELECT window_start, flows, packets FROM ids.traffic_by_window WHERE day=toDate(now()) LIMIT 5"
+# Redis : état temps réel
+docker compose exec redis redis-cli HGETALL ids:counters:alerts     # nombre d'alertes par type
+docker compose exec redis redis-cli HGETALL ids:traffic:current     # dernière seconde de trafic
+docker compose exec redis redis-cli LRANGE ids:alerts:latest 0 0    # dernière alerte (JSON)
+docker compose exec redis redis-cli HGETALL ids:thresholds          # seuils actifs
+```
+Chaque nouvelle alerte est aussi publiée dans le topic Kafka `ids-alerts` (visible dans Kafka UI).
+
 **Mémoire** : Docker Desktop dispose d'environ 6 Go. Arrêter les autres projets Elasticsearch/Kibana
 avant de lancer celui-ci.
+
+## Étape 9 — Tableau de bord Kibana
+
+```bash
+python kibana/build_dashboard.py
+```
+Le script génère `kibana/dashboard.ndjson` et l'importe. Ouvrir ensuite
+**http://localhost:5601** → *Dashboards* → « IDS - Supervision en temps réel » (rafraîchi toutes les 5 s).
+
+## Étape 10 — Tester le scan de ports (trafic synthétique)
+
+Le jeu de données ne contient aucun scan de ports étiqueté. Pendant un rejeu de trafic normal,
+lancer dans un autre terminal :
+```bash
+python producer/producer.py --date 2018-02-14 --start-time 05:00 --limit 60000
+python producer/synthetic_scan.py --ports 1000 --rate 100
+```
+Une alerte `PortScan` apparaît pour l'adresse source `172.31.66.6`.
+
+## Étape 11 — Évaluer la détection
+
+La détection tourne (étape 8). Rejouer plusieurs journées, puis comparer les alertes aux étiquettes :
+```bash
+python evaluation/run_campaign.py            # environ 2 h à 1 000 flux/s (8 rejeux)
+python evaluation/evaluate.py --runs reports/runs.json
+```
+Pour un essai rapide : `python evaluation/run_campaign.py --only 2018-02-14` (14 min).
+Résultats : `reports/evaluation.json` et `reports/evaluation_par_attaque.csv`
+(taux de détection par attaque, fausses alertes, précision, latence des alertes).
+
+## Étape 12 — Performance et tolérance aux pannes
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\perf_test.ps1     # 1 000 à 10 000 flux/s
+python evaluation/fault_test.py                                     # panne de Spark en plein rejeu
+```
+Résultats : `reports/performance.json` (débit, latence, flux perdus) et
+`reports/tolerance_pannes.json` (temps de reprise, flux perdus ou en double).
+
+Charger aussi les statistiques du batch dans Cassandra (table `daily_stats`) :
+`python scripts/load_daily_stats.py`
 
 ---
 
@@ -249,6 +322,8 @@ avant de lancer celui-ci.
 | `Aucun fichier CSV trouvé` | Vérifier que le CSV est bien dans `data/raw/` à la racine du projet. |
 | `NoBrokersAvailable` (producteur) | Kafka met ~20 s à démarrer : attendre puis relancer. Vérifier `docker compose logs kafka`. |
 | Script `.sh` qui échoue sous Windows | Utiliser la commande PowerShell de l'étape 2. |
+| `docker compose build` échoue avec `CERTIFICATE_VERIFY_FAILED` | Un antivirus ou un proxy inspecte le trafic HTTPS de Docker. Télécharger les bibliothèques sur le poste, puis reconstruire : `python -m pip download cassandra-driver==3.29.2 redis==5.2.1 async-timeout==5.0.1 -d spark/wheels --platform manylinux2014_x86_64 --python-version 3.10 --only-binary=:all:` |
+| `[cassandra] indisponible` au démarrage de la détection | Cassandra n'est pas démarrée ou le schéma manque : `docker compose up -d cassandra`, attendre « healthy », puis `docker compose exec cassandra cqlsh -f /schema/schema.cql`. |
 
 Arrêter tout : `docker compose down` (les données de `data/` sont conservées).
 

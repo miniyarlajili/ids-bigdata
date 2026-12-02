@@ -19,3 +19,8 @@ venv/
 .idea/
 .vscode/
 hs_err_pid*.log
+
+# bibliothèques téléchargées localement pour construire l'image Spark hors ligne
+spark/wheels/*.whl
+
+logs/

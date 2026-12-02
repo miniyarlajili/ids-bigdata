@@ -1,0 +1,13 @@
+{
+  "flux_envoyes": 120000,
+  "debit_flux_s": 1000,
+  "flux_comptes_avant_panne": 27100,
+  "duree_panne_s": 30.5,
+  "temps_de_reprise_rto_s": 23.5,
+  "indisponibilite_totale_s": 54.0,
+  "flux_comptes_final": 120000,
+  "flux_perdus": 0,
+  "flux_en_double": 0,
+  "debut": "2026-12-01T20:56:02.328Z",
+  "fin": "2026-12-01T20:58:24.328Z"
+}

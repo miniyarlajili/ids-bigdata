@@ -1,0 +1,353 @@
+% =====================================================================
+%  Chapitre 5 — Tests et évaluation
+% =====================================================================
+\input{chapitres/resultats_generes}
+\input{chapitres/analyse_resultats}
+
+\chapter{Tests et évaluation}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre répond à la question : le système fait-il ce qu'on attend de lui ? Il présente
+d'abord le protocole de test, puis quatre séries de mesures : la qualité de la détection, la
+latence des alertes, le débit supporté et la reprise après une panne. Il compare ensuite les
+résultats aux objectifs du cahier des charges et discute les limites du système. Tous les
+chiffres de ce chapitre sont produits par les scripts du dossier \texttt{evaluation/} et
+enregistrés dans le dossier \texttt{reports/} : ils peuvent être reproduits.
+
+% ---------------------------------------------------------------------
+\section{Protocole d'évaluation}
+
+\subsection{Environnement}
+Les tests ont été faits sur le poste décrit au chapitre~4 : un seul ordinateur, Docker limité à
+environ 6~Go de mémoire et 4 processeurs, un seul worker Spark avec 2 c\oe urs et 1~Go de
+mémoire pour le traitement. Tous les services tournaient en même temps (Kafka, Spark,
+Elasticsearch, Kibana, Cassandra, Redis). Ces conditions sont modestes : les résultats sont
+donc une borne basse de ce que l'architecture peut faire sur une vraie grappe.
+
+\subsection{Campagne de rejeu}
+Pour évaluer la détection, \resNbRejeux{} rejeux ont été enchaînés à 1~000 flux par seconde,
+soit \resFluxRejoues{} flux au total (tableau~\ref{tab:campagne}). Sept journées sont rejouées
+en entier. Le 20~février compte à lui seul 7,9~millions de flux : nous en rejouons un extrait
+d'un million de flux à partir de 10~h, heure du début de l'attaque DDoS LOIC-HTTP. Deux journées ne sont pas rejouées (23~février et
+1\ier{}~mars), car elles contiennent les mêmes types d'attaques que le 22 et le 28~février.
+
+\begin{table}[H]
+\centering
+\caption{Rejeux de la campagne d'évaluation}
+\label{tab:campagne}
+\small
+\begin{tabularx}{\linewidth}{l X}
+\toprule
+\textbf{Rejeu} & \textbf{Attaques présentes} \\
+\midrule
+14 février (journée)    & Force brute FTP et SSH \\
+15 février (journée)    & DoS GoldenEye, DoS Slowloris \\
+16 février (journée)    & DoS Hulk, DoS SlowHTTPTest \\
+20 février (extrait)    & DDoS LOIC-HTTP \\
+21 février (journée)    & DDoS HOIC, DDoS LOIC-UDP \\
+22 février (journée)    & Attaques web : force brute, XSS, injection SQL \\
+28 février (journée)    & Infiltration \\
+2 mars (journée)        & Botnet \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le scan de ports, absent du jeu de données, fait l'objet d'un test séparé avec un trafic
+synthétique (section~\ref{sec:scan}).
+
+\subsection{Méthode de mesure}
+Pendant le rejeu, Spark recopie dans chaque fenêtre le nombre de flux d'attaque qu'elle
+contient et leurs étiquettes. Ces informations ne servent pas aux règles. Le script
+\texttt{evaluation/evaluate.py} les compare ensuite aux alertes, à deux niveaux.
+
+\paragraph{Par type d'attaque.} L'unité est le couple (fenêtre de 10~s, port de destination).
+Une unité est \emph{attaquée} si elle contient au moins un flux portant l'étiquette de
+l'attaque ; elle est \emph{détectée} si une alerte a été émise pour elle. On en tire deux
+taux : le \textbf{taux de détection par fenêtre} (unités détectées sur unités attaquées) et le
+\textbf{taux de détection par flux} (part des flux d'attaque situés dans une unité détectée).
+Le second est le plus parlant : une fenêtre qui ne contient que les trois derniers flux d'une
+attaque est « attaquée » mais ne peut raisonnablement pas déclencher d'alerte.
+
+\paragraph{Par fenêtre de temps.} Tous ports confondus, chaque fenêtre de temps est rangée dans
+l'une des quatre cases de la matrice de confusion :
+\begin{itemize}
+  \item \textbf{vrai positif} (VP) : fenêtre attaquée, avec alerte ;
+  \item \textbf{faux positif} (FP) : fenêtre normale, avec alerte (fausse alerte) ;
+  \item \textbf{faux négatif} (FN) : fenêtre attaquée, sans alerte (attaque manquée) ;
+  \item \textbf{vrai négatif} (VN) : fenêtre normale, sans alerte.
+\end{itemize}
+Les indicateurs classiques s'en déduisent :
+\[
+\text{taux de détection} = \frac{VP}{VP + FN}, \qquad
+\text{précision} = \frac{VP}{VP + FP}, \qquad
+\text{taux de fausses alertes} = \frac{FP}{FP + VN},
+\]
+\[
+F_1 = \frac{2 \times \text{précision} \times \text{taux de détection}}{\text{précision} + \text{taux de détection}}.
+\]
+
+\paragraph{Latence et débit.} La latence d'un résultat est l'écart entre l'heure du dernier flux
+de la fenêtre et l'heure à laquelle le résultat est enregistré. Elle couvre donc toute la
+chaîne : Kafka, Spark, règles et écriture. Le débit est le nombre de flux comptés par Spark
+dans chaque seconde.
+
+% ---------------------------------------------------------------------
+\section{Qualité de la détection}
+
+\subsection{Résultats par type d'attaque}
+Le tableau~\ref{tab:detection} donne les résultats pour chaque étiquette du jeu de données.
+
+\begin{table}[H]
+\centering
+\caption{Détection par type d'attaque (campagne à 1~000 flux par seconde)}
+\label{tab:detection}
+\small
+\begin{tabularx}{\linewidth}{X r r r r l}
+\toprule
+\textbf{Attaque} & \textbf{Fen. attaquées} & \textbf{Détectées} & \textbf{Taux (fen.)} & \textbf{Taux (flux)} & \textbf{Règle} \\
+\midrule
+\tableauParAttaque
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\analyseDetection
+
+\subsection{Résultats par règle}
+Le tableau~\ref{tab:parregle} compte, pour chaque règle, les alertes émises et celles qui
+tombent sur une fenêtre sans aucun flux d'attaque (fausses alertes).
+
+\begin{table}[H]
+\centering
+\caption{Alertes émises par règle}
+\label{tab:parregle}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Règle} & \textbf{Alertes} & \textbf{Justes} & \textbf{Fausses} & \textbf{Précision} \\
+\midrule
+\tableauParRegle
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Résultats par fenêtre de temps}
+Sur l'ensemble de la campagne, \resFenetres{} fenêtres de temps ont été analysées. La matrice de
+confusion est donnée dans le tableau~\ref{tab:confusion} et le détail par rejeu dans le
+tableau~\ref{tab:parrejeu}.
+
+\begin{table}[H]
+\centering
+\caption{Matrice de confusion par fenêtre de temps (toute la campagne)}
+\label{tab:confusion}
+\begin{tabular}{lrr}
+\toprule
+ & \textbf{Alerte émise} & \textbf{Pas d'alerte} \\
+\midrule
+\textbf{Fenêtre attaquée} & \resVP{} (VP) & \resFN{} (FN) \\
+\textbf{Fenêtre normale}  & \resFP{} (FP) & \resVN{} (VN) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Il en résulte un taux de détection de \resDetection, une précision de \resPrecision, un score
+$F_1$ de \resFun{} et un taux de fausses alertes de \resFausses.
+
+\begin{table}[H]
+\centering
+\caption{Résultats par rejeu (fenêtres de temps)}
+\label{tab:parrejeu}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Rejeu} & \textbf{Flux} & \textbf{VP} & \textbf{FP} & \textbf{FN} & \textbf{VN} & \textbf{Détection} \\
+\midrule
+\tableauParRejeu
+\bottomrule
+\end{tabular}
+\end{table}
+
+\analyseFenetres
+
+\subsection{Test de la règle de scan de ports}
+\label{sec:scan}
+Le jeu de données ne contenant aucun scan de ports étiqueté, la règle a été testée avec un
+trafic synthétique. Pendant un rejeu de trafic normal du 14~février à 1~000 flux par seconde,
+le script \texttt{producer/synthetic\_scan.py} a simulé un scanneur : une adresse source ouvre
+une connexion très courte vers 1~000 ports différents, à 100 ports par seconde, pendant
+10~secondes.
+
+\begin{table}[H]
+\centering
+\caption{Résultat du test de scan de ports synthétique}
+\label{tab:scan}
+\begin{tabular}{lr}
+\toprule
+\textbf{Mesure} & \textbf{Valeur} \\
+\midrule
+Ports balayés                                   & 1~000 \\
+Alertes « scan de ports » émises               & 3 \\
+Fausses alertes sur le trafic normal            & 0 \\
+Flux du scan situés dans une fenêtre en alerte  & 97,0~\% \\
+Latence médiane des alertes                     & 3,0 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le scan est détecté dans les trois fenêtres qu'il couvre largement ; seule la dernière fenêtre,
+qui n'en contient que la fin (moins de 200 ports), reste sous le seuil. Ce test montre que la
+règle fonctionne, mais il ne vaut pas une évaluation sur un scan réel : un attaquant peut
+ralentir son scan pour rester sous le seuil, limite déjà relevée par Jung \emph{et
+al.}~\cite{jung2004}.
+
+% ---------------------------------------------------------------------
+\section{Latence des alertes}
+Sur les \resAlertes{} alertes de la campagne, la latence moyenne est de \resLatMoy~s, la
+médiane de \resLatMed~s, le 95\ieme{} centile de \resLatP~s et le maximum de \resLatMax~s.
+
+Cette latence s'explique par la conception : Spark lance un micro-lot toutes les deux secondes,
+et une alerte est émise dès que le seuil est franchi, sans attendre la fin de la fenêtre. Il
+faut y ajouter le temps de calcul du micro-lot et l'écriture dans les quatre destinations.
+L'objectif « une alerte quelques secondes après les flux » est donc tenu.
+
+% ---------------------------------------------------------------------
+\section{Performance : débit et latence}
+Pour mesurer le débit supporté, 90~secondes du trafic du 14~février ont été rejouées à quatre
+débits. À chaque fois, la détection est relancée avec des seuils mis à l'échelle du débit, et
+le nombre de flux comptés par Spark est comparé au nombre de flux envoyés
+(tableau~\ref{tab:performance}).
+
+\begin{table}[H]
+\centering
+\caption{Débit et latence de la chaîne selon le débit de rejeu}
+\label{tab:performance}
+\small
+\begin{tabularx}{\linewidth}{X r r r r r r}
+\toprule
+\textbf{Débit demandé} & \textbf{Envoyés} & \textbf{Comptés} & \textbf{Débit médian} & \textbf{Lat. méd. (s)} & \textbf{Lat. P95 (s)} & \textbf{Lat. max (s)} \\
+\midrule
+\tableauPerformance
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trois constats :
+\begin{itemize}
+  \item \textbf{Aucun flux n'est perdu}, quel que soit le débit : le nombre de flux comptés est
+        toujours égal au nombre de flux envoyés.
+  \item \textbf{L'objectif de 1~000 flux par seconde est largement dépassé.} Jusqu'à 5~000 flux
+        par seconde, Spark suit le rythme : le débit traité est égal au débit envoyé. La
+        latence médiane reste comprise entre 3 et 4~secondes.
+  \item \textbf{La limite du poste se situe entre 5~000 et 10~000 flux par seconde.} Au dernier
+        palier, le producteur a envoyé 754~166 flux en 76~secondes (9~868 flux par seconde),
+        mais Spark a mis 113~secondes à les traiter, soit environ 6~700 flux par seconde en
+        moyenne. Kafka a joué son rôle de tampon : les flux ont attendu dans le topic et ont
+        tous été traités.
+\end{itemize}
+Cette limite est celle d'un worker à 2 c\oe urs. Le topic Kafka ayant trois partitions, ajouter
+des workers Spark permettrait de traiter les partitions en parallèle.
+
+% ---------------------------------------------------------------------
+\section{Tolérance aux pannes}
+Le script \texttt{evaluation/fault\_test.py} simule une panne brutale du traitement :
+\begin{enumerate}
+  \item le producteur envoie \resPanneEnvoyes{} flux à 1~000 flux par seconde ;
+  \item après 40~secondes, le processus Spark est tué (\texttt{kill -9}), sans arrêt propre ;
+  \item le producteur continue d'envoyer pendant les 30~secondes de panne ;
+  \item la détection est relancée, sans effacer les checkpoints ;
+  \item on mesure le temps de reprise et on compare le nombre de flux comptés au nombre de flux
+        envoyés.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Résultat du test de tolérance aux pannes}
+\label{tab:panne}
+\begin{tabular}{lr}
+\toprule
+\textbf{Mesure} & \textbf{Valeur} \\
+\midrule
+Flux envoyés par le producteur                          & \resPanneEnvoyes \\
+Flux déjà comptés au moment de la panne                 & 27~100 \\
+Durée de la panne                                       & 30,5 s \\
+Temps de reprise (relance $\rightarrow$ premier résultat) & \resRTO~s \\
+Flux comptés à la fin                                   & \resPanneComptes \\
+Flux perdus                                             & 0 \\
+Flux comptés deux fois                                  & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le résultat est exact : \resPanneComptes{} flux comptés pour \resPanneEnvoyes{} envoyés. Les
+flux envoyés pendant la panne ont attendu dans Kafka ; au redémarrage, Spark a repris la
+lecture à la position enregistrée dans son checkpoint. Le dernier micro-lot, interrompu par la
+panne, a été rejoué, mais ses écritures ont remplacé les précédentes grâce aux identifiants
+déterministes. Le temps de reprise de \resRTO~secondes correspond surtout au démarrage de
+l'application Spark.
+
+\verificationStockage
+
+% ---------------------------------------------------------------------
+\section{Bilan par rapport aux objectifs}
+
+\begin{table}[H]
+\centering
+\caption{Résultats obtenus face aux objectifs du cahier des charges}
+\label{tab:bilan}
+\small
+\begin{tabularx}{\linewidth}{l X X}
+\toprule
+\textbf{Objectif} & \textbf{Attendu} & \textbf{Obtenu} \\
+\midrule
+1. Batch            & Historique complet nettoyé avec Spark & 15,7 millions de flux propres en 16~min ; CSV de 6,9~Go réduit à 2,0~Go de Parquet \\
+2. Ingestion        & Au moins 1~000 flux par seconde & 1~000, 2~000 et 5~000 flux par seconde tenus sans perte \\
+3. Détection        & DDoS/DoS, force brute, scan de ports en temps réel & Trois règles sur fenêtres glissantes ; résultats par attaque dans le tableau~\ref{tab:detection} \\
+4. Visualisation    & Tableau de bord Kibana & Huit éléments, rafraîchis toutes les 5~s \\
+5. Évaluation       & Détection, fausses alertes, débit, latence & Détection \resDetection, fausses alertes \resFausses, latence médiane \resLatMed~s \\
+NoSQL               & Au moins deux bases de familles différentes & Cassandra, Redis et Elasticsearch, alimentées en temps réel \\
+Fiabilité           & Aucune perte après une panne & \resPanneComptes{} flux comptés sur \resPanneEnvoyes, reprise en \resRTO~s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Limites et discussion}
+
+\paragraph{Des règles à seuils ne voient que les attaques massives.} C'est la limite principale
+du système, et le tableau~\ref{tab:detection} la montre clairement. Une attaque qui génère peu
+de flux, ou des flux qui ressemblent au trafic normal, ne dépasse aucun seuil. La littérature
+le prévoyait (section~
+ef{sec:seuils}) ; détecter ces attaques demande d'autres indicateurs ou un modèle
+d'apprentissage.
+
+\paragraph{Les étiquettes sont une vérité terrain imparfaite.} Les audits du jeu de
+données~\cite{liu2022,engelen2021} ont montré que certaines étiquettes sont fausses : attaques
+dirigées vers un port fermé, flux mal rangés, étiquettes « Infiltration » en grande partie
+erronées. Une partie des attaques « manquées » peut donc correspondre à des flux qui ne sont
+pas de vraies attaques, et inversement.
+
+\paragraph{Le rejeu compresse le temps.} Rejouer une journée en 17~minutes concentre le
+trafic : les seuils sont calibrés pour ce rythme et ne s'appliqueraient pas tels quels à un
+réseau réel. La méthode de calibrage, elle, reste valable : mesurer le trafic normal, puis
+placer le seuil au-dessus.
+
+\paragraph{Les seuils sont calibrés et évalués sur le même jeu de données.} Le trafic normal
+qui a servi à fixer les seuils fait partie du trafic rejoué pour l'évaluation. Le très faible
+nombre de fausses alertes est donc en partie attendu ; sur un autre réseau, il faudrait
+recalibrer.
+
+\paragraph{Un seul n\oe ud.} Les services tournent sur un seul poste, sans réplication. Les
+mesures montrent le bon fonctionnement de l'architecture, pas sa capacité maximale ni sa
+résistance à la perte d'une machine.
+
+\paragraph{Scan de ports.} La règle n'a pu être testée que sur un trafic synthétique, et les
+adresses IP ne sont présentes que dans une partie du jeu de données.
+
+% ---------------------------------------------------------------------
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+L'évaluation montre un système fiable et rapide : aucun flux perdu jusqu'à près de 10~000 flux
+par seconde, une latence de quelques secondes et une reprise exacte après une panne brutale.
+Elle montre aussi, sans la masquer, la limite des règles à seuils : très efficaces et presque
+sans fausse alerte sur les attaques massives, elles ne voient pas les attaques discrètes. La
+conclusion générale revient sur ce bilan et sur les suites possibles.

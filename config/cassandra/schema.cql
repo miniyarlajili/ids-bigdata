@@ -4,7 +4,7 @@
 CREATE KEYSPACE IF NOT EXISTS ids
   WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};
 
--- Q1 : trafic d'une journée, fenêtre par fenêtre (écrit par le streaming)
+-- Q1 : trafic d'une journée, seconde par seconde (écrit par le streaming)
 CREATE TABLE IF NOT EXISTS ids.traffic_by_window (
   day             date,
   window_start    timestamp,
@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS ids.alerts_by_type (
   day          date,
   alert_time   timestamp,
   alert_id     text,          -- déterministe : type|port|début de fenêtre (pas de doublon si rejeu)
-  dst_port     int,
+  dst_port     int,           -- vide pour un scan de ports (alerte par adresse source)
+  src_ip       text,
   severity     text,
   metric_value double,
   threshold    double,

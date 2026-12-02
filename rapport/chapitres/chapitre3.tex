@@ -1,0 +1,409 @@
+% =====================================================================
+%  Chapitre 3 — Conception
+% =====================================================================
+\chapter{Conception du système}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre présente la conception du système. Il précise d'abord les besoins, puis décrit
+l'architecture globale et le chemin suivi par les données. Il détaille ensuite la modélisation
+des données dans chaque composant, la conception des règles de détection et la façon dont les
+seuils ont été fixés. Il se termine par les points critiques : fiabilité, gestion du temps et
+contraintes matérielles.
+
+% ---------------------------------------------------------------------
+\section{Analyse des besoins}
+
+\subsection{Besoins fonctionnels}
+Le système doit :
+\begin{itemize}
+  \item nettoyer l'historique complet du jeu de données et en tirer des statistiques ;
+  \item rejouer les flux dans l'ordre chronologique, à un débit réglable, comme s'ils
+        arrivaient d'un vrai réseau ;
+  \item calculer des indicateurs sur des fenêtres de temps et détecter trois familles
+        d'attaques : DDoS/DoS, force brute et scan de ports ;
+  \item produire pour chaque attaque détectée une alerte avec son type, sa gravité, son heure,
+        la valeur mesurée et le seuil dépassé ;
+  \item conserver l'historique des mesures et des alertes, et exposer l'état courant ;
+  \item afficher le trafic et les alertes sur un tableau de bord actualisé en continu.
+\end{itemize}
+
+\subsection{Besoins non fonctionnels}
+
+\begin{table}[H]
+\centering
+\caption{Besoins non fonctionnels}
+\label{tab:besoins}
+\begin{tabularx}{\linewidth}{l X}
+\toprule
+\textbf{Besoin} & \textbf{Exigence retenue} \\
+\midrule
+Débit          & Au moins 1~000 flux par seconde en entrée. \\
+Latence        & Une alerte quelques secondes après les flux qui la déclenchent. \\
+Fiabilité      & Aucun flux perdu ni compté deux fois, même après un arrêt du traitement. \\
+Paramétrage    & Seuils et fenêtres modifiables sans toucher au code. \\
+Évolutivité    & Chaque composant doit pouvoir être réparti sur plusieurs nœuds. \\
+Reproductibilité & Tout l'environnement se lance avec une seule commande. \\
+Honnêteté de l'évaluation & Les étiquettes du jeu de données ne servent jamais à détecter. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Architecture globale}
+La figure~\ref{fig:architecture} présente l'architecture. Elle suit le modèle Lambda : une
+\textbf{couche batch} traite l'historique, une \textbf{couche de vitesse} détecte en temps réel,
+et une \textbf{couche de service} stocke et affiche les résultats.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    font=\small,
+    box/.style={draw=primaire, rounded corners=3pt, minimum height=1.0cm, minimum width=2.9cm,
+                align=center, fill=secondaire!10, line width=0.7pt},
+    store/.style={box, fill=primaire!12},
+    arr/.style={-{Latex[length=2.2mm]}, line width=0.7pt, color=primaire},
+    lab/.style={font=\scriptsize, color=black!70, align=center}]
+  % couche batch
+  \node[box] (csv) at (0,0) {CSV bruts\\CSE-CIC-IDS2018};
+  \node[box] (batch) at (4.2,0) {Spark batch\\nettoyage};
+  \node[store] (parquet) at (8.4,0) {Parquet\\partitionné par jour};
+  \node[box] (stats) at (12.6,0) {Statistiques\\calibrage des seuils};
+  \draw[arr] (csv) -- (batch);
+  \draw[arr] (batch) -- (parquet);
+  \draw[arr] (parquet) -- (stats);
+  % couche de vitesse
+  \node[box] (prod) at (0,-2.6) {Producteur Python\\rejeu chronologique};
+  \node[store] (kafka) at (4.2,-2.6) {Kafka\\\texttt{network-flows}};
+  \node[box] (spark) at (8.4,-2.6) {Spark Structured\\Streaming};
+  \node[box] (rules) at (12.6,-2.6) {Règles YAML\\seuils};
+  \draw[arr] (parquet.south west) -- (prod.north east);
+  \draw[arr] (prod) -- node[lab, above] {JSON} (kafka);
+  \draw[arr] (kafka) -- node[lab, above] {micro-lots} (spark);
+  \draw[arr] (rules) -- (spark);
+  \draw[arr, dashed] (stats) -- (rules);
+  % couche de service
+  \node[store] (es) at (2.1,-5.4) {Elasticsearch\\3 index};
+  \node[store] (cass) at (6.3,-5.4) {Cassandra\\historique};
+  \node[store] (redis) at (10.5,-5.4) {Redis\\état temps réel};
+  \node[store] (ktopic) at (14.2,-5.4) {Kafka\\\texttt{ids-alerts}};
+  \node[box] (kibana) at (2.1,-7.6) {Kibana\\tableau de bord};
+  \draw[arr] (spark) -- (es.north);
+  \draw[arr] (spark) -- (cass.north);
+  \draw[arr] (spark) -- (redis.north);
+  \draw[arr] (spark) -- (ktopic.north);
+  \draw[arr] (es) -- (kibana);
+  % étiquettes des couches
+  \node[lab, anchor=east, rotate=90] at (-2.0,0.9) {\textbf{Batch}};
+  \node[lab, anchor=east, rotate=90] at (-2.0,-1.6) {\textbf{Vitesse}};
+  \node[lab, anchor=east, rotate=90] at (-2.0,-5.2) {\textbf{Service}};
+\end{tikzpicture}
+\caption{Architecture globale du système}
+\label{fig:architecture}
+\end{figure}
+
+Le tableau~\ref{tab:composants} donne le rôle et la version de chaque composant. Tous tournent
+dans des conteneurs Docker décrits dans un seul fichier \texttt{docker-compose.yml}.
+
+\begin{table}[H]
+\centering
+\caption{Composants du système}
+\label{tab:composants}
+\small
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+\textbf{Composant} & \textbf{Version} & \textbf{Rôle} \\
+\midrule
+Apache Kafka      & 3.8 (mode KRaft) & Ingestion des flux (\texttt{network-flows}, 3 partitions) et diffusion des alertes (\texttt{ids-alerts}). \\
+Apache Spark      & 3.5.3 & Batch sur l'historique et détection en flux (1 master, 1 worker). \\
+Apache Parquet    & --    & Stockage en colonnes de l'historique nettoyé. \\
+Apache Cassandra  & 4.1   & Historique durable : trafic par seconde, alertes par type et par port. \\
+Redis             & 7.2   & État temps réel : dernières alertes, compteurs, seuils actifs. \\
+Elasticsearch     & 8.17  & Indexation des mesures et des alertes pour la recherche. \\
+Kibana            & 8.17  & Tableau de bord. \\
+Python            & 3.10+ & Producteur de rejeu, scripts d'évaluation. \\
+Docker Compose    & --    & Déploiement de tout l'environnement. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Chemin d'un flux}
+Un flux suit sept étapes :
+\begin{enumerate}
+  \item \textbf{Batch.} Spark lit les fichiers CSV, les nettoie et les écrit en Parquet, un
+        dossier par jour.
+  \item \textbf{Rejeu.} Le producteur lit le Parquet d'une journée, trie les flux par heure et
+        les envoie dans Kafka au débit choisi. Il ajoute à chaque flux l'heure d'envoi
+        (\texttt{event\_time}).
+  \item \textbf{Ingestion.} Kafka conserve les messages dans le topic \texttt{network-flows}.
+  \item \textbf{Agrégation.} Toutes les deux secondes, Spark lit les nouveaux messages et met à
+        jour ses fenêtres de temps.
+  \item \textbf{Détection.} Les indicateurs de chaque fenêtre sont comparés aux seuils du
+        fichier de configuration. Un dépassement crée une alerte.
+  \item \textbf{Stockage.} Les mesures et les alertes sont écrites dans Elasticsearch,
+        Cassandra et Redis ; les nouvelles alertes sont aussi publiées dans Kafka.
+  \item \textbf{Visualisation.} Kibana interroge Elasticsearch toutes les cinq secondes.
+\end{enumerate}
+
+\subsection{Pourquoi plusieurs bases de données}
+Aucune base ne répond bien à toutes les questions. Le système applique le principe de
+\emph{persistance polyglotte} : chaque stockage est choisi pour un usage
+(tableau~\ref{tab:polyglotte}).
+
+\begin{table}[H]
+\centering
+\caption{Répartition des données entre les stockages}
+\label{tab:polyglotte}
+\small
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+\textbf{Stockage} & \textbf{Famille} & \textbf{Question à laquelle il répond} \\
+\midrule
+Parquet       & Fichiers en colonnes & Que contient l'historique complet ? (analyses batch) \\
+Cassandra     & NoSQL colonnes & Quel était le trafic tel jour ? Quelles alertes de tel type, ou sur tel port, tel jour ? \\
+Redis         & NoSQL clé-valeur & Que se passe-t-il maintenant ? (dernières alertes, compteurs, seuils) \\
+Elasticsearch & NoSQL documents & Recherche libre et agrégations pour le tableau de bord. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Modélisation des données}
+
+\subsection{Message Kafka}
+Chaque flux est un message JSON. Le producteur n'envoie que les colonnes utiles à la détection
+et à l'évaluation, sur les 78 du jeu de données. La clé du message est le port de destination :
+les flux d'un même port arrivent ainsi dans la même partition, dans l'ordre.
+
+\begin{verbatim}
+{"timestamp": "2018-02-14 02:00:00",
+ "event_time": "2026-12-01T20:45:41.094109+00:00",
+ "dst_port": 53, "protocol": 17,
+ "flow_duration": 628.0,
+ "tot_fwd_pkts": 1.0, "tot_bwd_pkts": 1.0,
+ "totlen_fwd_pkts": 50.0, "totlen_bwd_pkts": 66.0,
+ "label": "Benign"}
+\end{verbatim}
+Dans cet exemple (une requête DNS), \texttt{timestamp} est l'heure d'origine de 2018,
+\texttt{event\_time} l'heure du rejeu, \texttt{flow\_duration} la durée en microsecondes, et
+\texttt{label} l'étiquette, qui ne sert qu'à l'évaluation.
+
+\subsection{Historique en Parquet}
+Les flux nettoyés sont écrits dans \texttt{data/processed/flows/date=AAAA-MM-JJ/}. Le
+partitionnement par jour permet au producteur de ne charger qu'une journée à la fois et au
+batch de supprimer les doublons jour par jour.
+
+\subsection{Index Elasticsearch}
+Trois index reçoivent les résultats du streaming (tableau~\ref{tab:index}). Chaque document a un
+identifiant calculé à partir de la fenêtre et de la clé : si Spark recalcule une fenêtre, le
+document est remplacé au lieu d'être dupliqué.
+
+\begin{table}[H]
+\centering
+\caption{Index Elasticsearch}
+\label{tab:index}
+\small
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+\textbf{Index} & \textbf{Identifiant} & \textbf{Contenu} \\
+\midrule
+\texttt{ids-traffic} & début de la seconde & Trafic global par seconde : flux, paquets, octets, latence. \\
+\texttt{ids-ports}   & fenêtre + port & Indicateurs par fenêtre de 10~s et par port : connexions, paquets par seconde, connexions courtes, alerte éventuelle, vérité terrain. \\
+\texttt{ids-alerts}  & règle + clé + fenêtre & Alertes : type, gravité, valeur mesurée, seuil, latence. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Modèle Cassandra}
+Cassandra impose de modéliser à partir des \emph{requêtes} : on crée une table par question, et
+la clé de partition regroupe les lignes lues ensemble. Le tableau~\ref{tab:cassandra} présente
+les quatre tables du keyspace \texttt{ids}.
+
+\begin{table}[H]
+\centering
+\caption{Tables Cassandra (une table par requête)}
+\label{tab:cassandra}
+\small
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+\textbf{Table} & \textbf{Clé primaire} & \textbf{Requête servie} \\
+\midrule
+\texttt{traffic\_by\_window} & (day), window\_start & Trafic d'une journée, seconde par seconde. \\
+\texttt{alerts\_by\_type}    & (alert\_type, day), alert\_time, alert\_id & Alertes d'un type pendant une journée. \\
+\texttt{alerts\_by\_port}    & (dst\_port, day), alert\_time, alert\_id & Alertes visant un port pendant une journée. \\
+\texttt{daily\_stats}        & (day), label & Répartition des flux par étiquette et par jour. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Deux choix sont à noter. Les mêmes alertes sont écrites dans deux tables avec des clés
+différentes : cette \textbf{dénormalisation} est la pratique normale en Cassandra, où il n'y a
+pas de jointure. Le jour fait partie de la clé de partition, ce qui borne la taille d'une
+partition. Les colonnes de tri (\texttt{alert\_time} décroissant) donnent directement les
+alertes les plus récentes.
+
+\subsection{Clés Redis}
+Redis garde en mémoire l'état courant (tableau~\ref{tab:redis}).
+
+\begin{table}[H]
+\centering
+\caption{Clés Redis}
+\label{tab:redis}
+\small
+\begin{tabularx}{\linewidth}{l l X}
+\toprule
+\textbf{Clé} & \textbf{Type} & \textbf{Contenu} \\
+\midrule
+\texttt{ids:alerts:latest}   & Liste & Les 100 dernières alertes, la plus récente en tête. \\
+\texttt{ids:counters:alerts} & Hash  & Nombre d'alertes par type et au total. \\
+\texttt{ids:traffic:current} & Hash  & Dernière seconde de trafic : flux, paquets, latence. \\
+\texttt{ids:thresholds}      & Hash  & Seuils actifs, publiés au démarrage de la détection. \\
+\texttt{ids:alert:seen:<id>} & Chaîne avec expiration & Anti-doublons : une alerte déjà comptée n'est pas recomptée. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Conception de la détection}
+
+\subsection{Fenêtres glissantes}
+Une connexion isolée ne dit rien : une attaque se reconnaît à un comportement collectif pendant
+un intervalle de temps. Le système regroupe donc les flux dans des \textbf{fenêtres de 10
+secondes qui glissent de 5 secondes} (figure~\ref{fig:fenetres}). Chaque flux appartient à deux
+fenêtres : une attaque à cheval sur deux fenêtres n'est pas diluée.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small]
+  \draw[-{Latex[length=2.2mm]}, line width=0.6pt] (0,0) -- (11.5,0) node[right] {temps};
+  \foreach \x/\t in {0/0, 2.5/5, 5/10, 7.5/15, 10/20}
+    \draw (\x,0.1) -- (\x,-0.1) node[below] {\t~s};
+  \draw[fill=secondaire!25, draw=primaire] (0,0.5) rectangle (5,1.0) node[midway] {fenêtre 1};
+  \draw[fill=secondaire!25, draw=primaire] (2.5,1.2) rectangle (7.5,1.7) node[midway] {fenêtre 2};
+  \draw[fill=secondaire!25, draw=primaire] (5,1.9) rectangle (10,2.4) node[midway] {fenêtre 3};
+  \draw[dashed, color=red!70!black] (3.6,-0.1) -- (3.6,2.7) node[above, font=\scriptsize] {un flux : fenêtres 1 et 2};
+\end{tikzpicture}
+\caption{Fenêtres de 10 secondes glissant de 5 secondes}
+\label{fig:fenetres}
+\end{figure}
+
+\subsection{Indicateurs et règles}
+Trois agrégations sont calculées en parallèle sur le même flux de données :
+\begin{itemize}
+  \item \textbf{par fenêtre et par port de destination} : nombre de connexions, paquets par
+        seconde, nombre de connexions courtes (moins d'une seconde) ;
+  \item \textbf{par fenêtre et par adresse source} : nombre de ports de destination distincts ;
+  \item \textbf{par seconde}, tous flux confondus : trafic global, pour le tableau de bord et
+        les mesures de performance.
+\end{itemize}
+Les règles du tableau~\ref{tab:regles} s'appliquent à ces indicateurs.
+
+\begin{table}[H]
+\centering
+\caption{Règles de détection (fenêtre de 10 s, rejeu à 1~000 flux par seconde)}
+\label{tab:regles}
+\small
+\begin{tabularx}{\linewidth}{l X r l}
+\toprule
+\textbf{Règle} & \textbf{Condition dans une fenêtre} & \textbf{Seuil} & \textbf{Gravité} \\
+\midrule
+Force brute    & Connexions courtes vers le port 21 (FTP) ou 22 (SSH) & 100 & Élevée \\
+DDoS/DoS       & Connexions vers un même port de destination & 5~000 & Critique \\
+DDoS/DoS       & Paquets par seconde vers un même port & 50~000 & Critique \\
+Scan de ports  & Ports distincts visés par une même adresse source & 200 & Élevée \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La règle de force brute est prioritaire sur les ports 21 et 22 : sans cela, une force brute
+massive déclencherait aussi la règle DDoS/DoS. L'idée de chaque règle vient du comportement de
+l'attaque : une force brute enchaîne des tentatives de connexion très brèves sur un service
+d'authentification ; un déni de service concentre un nombre anormal de connexions ou de paquets
+sur un service ; un scan fait toucher beaucoup de ports différents à une même source.
+
+\subsection{Calibrage des seuils}
+Les seuils ne sont pas choisis au hasard. Le trafic de l'historique a été découpé en fenêtres
+de 10 secondes, comme le fait Spark, et chaque indicateur a été mesuré séparément pour le trafic
+normal et pour les attaques (tableau~\ref{tab:calibrage}). Le seuil est placé \emph{entre} les
+deux : au-dessus du maximum observé en trafic normal, pour éviter les fausses alertes, et sous
+les valeurs atteintes pendant les attaques.
+
+\begin{table}[H]
+\centering
+\caption{Calibrage des seuils sur l'historique}
+\label{tab:calibrage}
+\small
+\begin{tabularx}{\linewidth}{X r r r}
+\toprule
+\textbf{Indicateur (par fenêtre de 10 s)} & \textbf{Normal (max.)} & \textbf{Attaque} & \textbf{Seuil} \\
+\midrule
+Connexions courtes vers 21 ou 22   & 22     & 1~700 à 6~300   & 100 \\
+Connexions vers un même port       & 4~522  & 6~900 à 10~000  & 5~000 \\
+Paquets par seconde vers un port   & 36~000 & jusqu'à 14 millions & 50~000 \\
+Ports distincts par adresse source & 189    & (aucune attaque étiquetée) & 200 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Effet du rejeu.} Le rejeu compresse le temps : une journée de 2018 d'environ un
+million de flux est rejouée en 17 minutes à 1~000 flux par seconde. Les seuils de comptage
+dépendent donc du débit de rejeu. Ils sont donnés pour 1~000 flux par seconde et multipliés
+automatiquement par le rapport des débits quand on rejoue plus vite (paramètre
+\texttt{replay\_rate}). Dans un déploiement réel, les seuils seraient calibrés une fois sur le
+trafic normal du réseau surveillé.
+
+\subsection{Paramétrage}
+Tous les réglages sont dans le fichier \texttt{config/detection\_rules.yaml} : taille et pas
+des fenêtres, délai de tolérance des retards, seuils et gravité de chaque règle, ports
+surveillés, adresses des services. On modifie le comportement du système sans toucher au code.
+
+% ---------------------------------------------------------------------
+\section{Points critiques de la conception}
+
+\subsection{Fiabilité : ne rien perdre, ne rien compter deux fois}
+Trois mécanismes se complètent :
+\begin{enumerate}
+  \item \textbf{Kafka conserve les messages} pendant six heures. Si Spark est arrêté, les flux
+        s'accumulent dans le topic au lieu d'être perdus. Le producteur attend la confirmation
+        du broker pour chaque message (\texttt{acks=all}).
+  \item \textbf{Les checkpoints de Spark} enregistrent, à chaque micro-lot, la position de
+        lecture dans Kafka et l'état des fenêtres en cours. Au redémarrage, Spark reprend
+        exactement où il s'était arrêté.
+  \item \textbf{Les écritures sont idempotentes.} Après une panne, le dernier micro-lot peut
+        être rejoué. Chaque document Elasticsearch a un identifiant déterministe et chaque
+        ligne Cassandra une clé primaire déterministe : la seconde écriture remplace la
+        première. Dans Redis, une clé posée avec l'option \texttt{NX} empêche de compter deux
+        fois la même alerte.
+\end{enumerate}
+La lecture est donc « au moins une fois » et l'écriture idempotente : le résultat final est
+celui d'un traitement \textbf{exactement une fois}.
+
+\subsection{Gestion du temps}
+Les fenêtres reposent sur l'heure de l'événement (\texttt{event\_time}), pas sur l'heure à
+laquelle Spark le traite. Un \emph{watermark} de 10 secondes fixe le retard toléré : passé ce
+délai, la fenêtre est close et son état libéré de la mémoire. Spark émet les résultats en mode
+\emph{update} : une fenêtre est publiée dès le premier micro-lot, puis mise à jour. Une alerte
+part ainsi dès que le seuil est franchi, sans attendre la fin de la fenêtre.
+
+\subsection{Séparation entre détection et vérité terrain}
+L'étiquette \texttt{label} traverse toute la chaîne, mais les règles ne la lisent jamais. Spark
+la recopie seulement dans deux champs de contrôle (nombre de flux d'attaque et types d'attaque
+de la fenêtre), utilisés après coup par le script d'évaluation. Cette séparation garantit que
+les résultats du chapitre~5 ne sont pas biaisés.
+
+\subsection{Contraintes matérielles}
+Tout le système tourne sur un seul poste, avec environ 6~Go de mémoire pour Docker. Trois
+décisions en découlent : la mémoire de chaque service est bornée (512~Mo pour Kafka,
+Elasticsearch et Cassandra) ; le batch traite les fichiers un par un pour ne jamais trier
+16~millions de lignes d'un coup ; Cassandra et Redis sont \emph{facultatifs} pour la détection,
+qui continue sans eux s'ils sont arrêtés. L'architecture reste néanmoins distribuable : chaque
+composant accepte des nœuds supplémentaires sans changement du code.
+
+% ---------------------------------------------------------------------
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+Ce chapitre a défini les besoins, l'architecture Lambda retenue et le rôle de chaque composant.
+Il a présenté la modélisation des données dans Kafka, Parquet, Elasticsearch, Cassandra et
+Redis, la conception des règles sur fenêtres glissantes et le calibrage de leurs seuils. Il a
+enfin expliqué comment le système garantit la fiabilité des comptages. Le chapitre suivant
+décrit la réalisation.

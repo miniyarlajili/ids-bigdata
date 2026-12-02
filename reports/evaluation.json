@@ -1,0 +1,112 @@
+{
+  "periode": {
+    "debut": "2026-12-01T20:59:12Z",
+    "fin": "2026-12-01T21:13:55Z"
+  },
+  "global": {
+    "par_attaque": [
+      {
+        "attaque": "SSH-Bruteforce",
+        "fenetres_attaquees": 42,
+        "fenetres_detectees": 40,
+        "flux_attaque": 234644,
+        "flux_attaque_detectes": 234630,
+        "taux_detection_fenetres": 0.9524,
+        "taux_detection_flux": 0.9999,
+        "regles": "BruteForce"
+      },
+      {
+        "attaque": "FTP-BruteForce",
+        "fenetres_attaquees": 46,
+        "fenetres_detectees": 46,
+        "flux_attaque": 78692,
+        "flux_attaque_detectes": 78692,
+        "taux_detection_fenetres": 1.0,
+        "taux_detection_flux": 1.0,
+        "regles": "BruteForce"
+      }
+    ],
+    "par_regle": [
+      {
+        "regle": "BruteForce",
+        "alertes": 86,
+        "justes": 86,
+        "fausses": 0,
+        "precision": 1.0
+      }
+    ],
+    "fenetres": {
+      "total": 166,
+      "vrais_positifs": 86,
+      "faux_positifs": 0,
+      "faux_negatifs": 0,
+      "vrais_negatifs": 80,
+      "taux_detection": 1.0,
+      "precision": 1.0,
+      "f1": 1.0,
+      "taux_fausses_alertes": 0.0
+    },
+    "fausses_alertes": []
+  },
+  "latence_alertes": {
+    "alertes": 86,
+    "moyenne_s": 3.0,
+    "mediane_s": 2.82,
+    "p95_s": 3.82,
+    "p99_s": 4.2,
+    "max_s": 5.94
+  },
+  "par_rejeu": [
+    {
+      "name": "2018-02-14",
+      "date": "2018-02-14",
+      "rate": 1000,
+      "flows_sent": 819121,
+      "start": "2026-12-01T20:59:12Z",
+      "end": "2026-12-01T21:13:55Z",
+      "par_attaque": [
+        {
+          "attaque": "SSH-Bruteforce",
+          "fenetres_attaquees": 42,
+          "fenetres_detectees": 40,
+          "flux_attaque": 234644,
+          "flux_attaque_detectes": 234630,
+          "taux_detection_fenetres": 0.9524,
+          "taux_detection_flux": 0.9999,
+          "regles": "BruteForce"
+        },
+        {
+          "attaque": "FTP-BruteForce",
+          "fenetres_attaquees": 46,
+          "fenetres_detectees": 46,
+          "flux_attaque": 78692,
+          "flux_attaque_detectes": 78692,
+          "taux_detection_fenetres": 1.0,
+          "taux_detection_flux": 1.0,
+          "regles": "BruteForce"
+        }
+      ],
+      "par_regle": [
+        {
+          "regle": "BruteForce",
+          "alertes": 86,
+          "justes": 86,
+          "fausses": 0,
+          "precision": 1.0
+        }
+      ],
+      "fenetres": {
+        "total": 166,
+        "vrais_positifs": 86,
+        "faux_positifs": 0,
+        "faux_negatifs": 0,
+        "vrais_negatifs": 80,
+        "taux_detection": 1.0,
+        "precision": 1.0,
+        "f1": 1.0,
+        "taux_fausses_alertes": 0.0
+      },
+      "fausses_alertes": []
+    }
+  ]
+}

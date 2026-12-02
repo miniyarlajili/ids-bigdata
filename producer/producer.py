@@ -19,7 +19,7 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -39,27 +39,55 @@ def list_dates(path: str) -> list[str]:
     return sorted(d for d in dates if d >= "2018-01-01")
 
 
-def iter_flows(path: str, dates: list[str], chunk: int = 5000, start_time: str | None = None):
-    """Génère les flux un par un, jour après jour, triés par heure."""
+def iter_flows(path: str, dates: list[str], chunk: int = 5000, start_time: str | None = None,
+               limit: int | None = None, bucket_minutes: int = 15):
+    """Génère les flux un par un, jour après jour, triés par heure.
+
+    Économe en mémoire : la journée est lue par tranches de `bucket_minutes` minutes (filtre
+    poussé dans la lecture du Parquet), chaque tranche étant triée avant l'envoi. Une journée
+    entière n'est donc jamais chargée d'un coup (le 20/02 compte 7,9 millions de flux).
+    Avec --start-time et --limit, seule la plage demandée est lue."""
     for d in dates:
         part = os.path.join(path, f"date={d}")
-        available = set(pq.read_schema(next(
-            os.path.join(part, f) for f in os.listdir(part) if f.endswith(".parquet"))).names)
-        cols = [c for c in SEND_COLS if c in available]
-        table = pq.read_table(part, columns=cols).sort_by("timestamp")
+        schema = pq.read_schema(next(
+            os.path.join(part, f) for f in os.listdir(part) if f.endswith(".parquet")))
+        cols = [c for c in SEND_COLS if c in schema.names]
+        ts_type = schema.field("timestamp").type
+
+        # Pass 1 : la colonne des horodatages seule (quelques Mo) donne les bornes de lecture
+        ts = pq.read_table(part, columns=["timestamp"])["timestamp"]
+        lower = upper = None
         if start_time:                                      # sauter le début de la journée
-            ts_type = table.schema.field("timestamp").type
-            start = datetime.strptime(f"{d} {start_time}", "%Y-%m-%d %H:%M")
+            lower = datetime.strptime(f"{d} {start_time}", "%Y-%m-%d %H:%M")
             if ts_type.tz:
-                start = start.replace(tzinfo=timezone.utc)
-            table = table.filter(pc.greater_equal(table["timestamp"], pa.scalar(start, type=ts_type)))
-        ts = pc.utf8_slice_codeunits(                       # "2018-02-14 10:15:32"
-            pc.strftime(table["timestamp"], format="%Y-%m-%d %H:%M:%S"), 0, 19)
-        table = table.set_column(table.schema.get_field_index("timestamp"), "timestamp", ts)
-        print(f"[producer] jour {d} : {table.num_rows:,} flux")
-        for batch in table.to_batches(max_chunksize=chunk):
-            for r in batch.to_pylist():
-                yield {k: v for k, v in r.items() if v is not None}
+                lower = lower.replace(tzinfo=timezone.utc)
+            ts = ts.filter(pc.greater_equal(ts, pa.scalar(lower, type=ts_type)))
+        if len(ts) == 0:
+            print(f"[producer] jour {d} : aucun flux après {start_time}")
+            continue
+        if limit and len(ts) > limit:                       # borne haute : les `limit` premiers flux
+            upper = pa.table({"t": ts}).sort_by("t")["t"][limit - 1].as_py()
+            ts = ts.filter(pc.less_equal(ts, pa.scalar(upper, type=ts_type)))
+        t_min, t_max = pc.min(ts).as_py(), pc.max(ts).as_py()
+        print(f"[producer] jour {d} : {len(ts):,} flux de {t_min:%H:%M:%S} à {t_max:%H:%M:%S}")
+        del ts
+
+        # Pass 2 : lecture tranche par tranche, chaque tranche triée
+        step = timedelta(minutes=bucket_minutes)
+        b = t_min
+        while b <= t_max:
+            filters = [("timestamp", ">=", b), ("timestamp", "<", b + step)]
+            if upper is not None:
+                filters.append(("timestamp", "<=", upper))
+            table = pq.read_table(part, columns=cols, filters=filters).sort_by("timestamp")
+            if table.num_rows:
+                txt = pc.utf8_slice_codeunits(               # "2018-02-14 10:15:32"
+                    pc.strftime(table["timestamp"], format="%Y-%m-%d %H:%M:%S"), 0, 19)
+                table = table.set_column(table.schema.get_field_index("timestamp"), "timestamp", txt)
+                for batch in table.to_batches(max_chunksize=chunk):
+                    for r in batch.to_pylist():
+                        yield {k: v for k, v in r.items() if v is not None}
+            b += step
 
 
 def main():
@@ -77,7 +105,7 @@ def main():
 
     dates = [args.date] if args.date else list_dates(args.input)
     print(f"[producer] {len(dates)} jour(s) à rejouer : {', '.join(dates)}")
-    flows = iter_flows(args.input, dates, start_time=args.start_time)
+    flows = iter_flows(args.input, dates, start_time=args.start_time, limit=args.limit)
     if args.limit:
         flows = itertools.islice(flows, args.limit)
 

@@ -1,0 +1,461 @@
+% =====================================================================
+%  Rapport de projet Big Data — modèle (école : ITBS)
+%  Compilation : pdfLaTeX (TexPage, Overleaf ou local)
+% =====================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ---------- Paquets ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,babel} % babel : ponctuation française compatible avec TikZ
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{eurosym}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+% =====================================================================
+%  INFORMATIONS À MODIFIER (une seule fois, ici)
+% =====================================================================
+\newcommand{\ecole}{ITBS}
+\newcommand{\ecoleLong}{\ecole} % <-- remplacer par le nom complet de l'école
+\newcommand{\diplome}{Projet de fin de module --- Big Data}
+\newcommand{\titreRapport}{Analyse Big Data pour la détection en temps réel des cyberattaques dans les réseaux informatiques}
+\newcommand{\auteur}{Prénom NOM}            % <-- votre nom
+\newcommand{\encadrant}{Mme / M. Prénom NOM} % <-- encadrant(e)
+\newcommand{\classe}{Classe / Groupe}        % <-- votre classe
+\newcommand{\anneeUniv}{2026 -- 2027}
+
+% Logo : déposer "logo_itbs.png" dans le dossier figures/
+\newcommand{\logoEcole}{%
+  \IfFileExists{figures/logo_itbs.png}%
+    {\includegraphics[height=2.6cm]{logo_itbs.png}}%
+    {\fbox{\parbox[c][2.2cm][c]{4.5cm}{\centering\bfseries\Large \ecole}}}}
+
+% Capture d'écran : \capture{fichier.png}{légende}{label}
+% Déposer l'image dans figures/ ; tant qu'elle manque, un cadre vide la remplace.
+\newcommand{\capture}[3]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{figures/#1}%
+    {\includegraphics[width=\linewidth]{#1}}%
+    {\fbox{\parbox[c][5cm][c]{0.9\linewidth}{\centering\itshape
+      Capture d'écran à insérer : \texttt{figures/\detokenize{#1}}}}}
+  \caption{#2}\label{#3}
+  \end{figure}}
+
+% ---------- Couleurs ----------
+% Tout le rapport est en noir (exigence du modèle de l'école). Pour remettre de la couleur :
+% primaire {0,51,102} (bleu foncé) et secondaire {0,120,190} (bleu clair).
+\definecolor{primaire}{RGB}{0,0,0}
+\definecolor{secondaire}{RGB}{0,0,0}
+
+% ---------- Titres des chapitres ----------
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{primaire}}
+  {\filleft\Large\MakeUppercase{\chaptertitlename}~\thechapter}
+  {1ex}
+  {\titlerule[1.2pt]\vspace{1ex}\filleft\Huge}
+  [\vspace{1ex}\titlerule]
+\titlespacing*{\chapter}{0pt}{0pt}{30pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{primaire}}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{secondaire}}{\thesubsection}{1em}{}
+
+% ---------- En-têtes / pieds de page ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{primaire}\ecole}
+\fancyhead[R]{\small\color{primaire}\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\onehalfspacing
+\setlength{\parskip}{0.5em}
+\captionsetup{font=small,labelfont=bf}
+
+% =====================================================================
+\begin{document}
+
+% ---------------------- Page de garde ----------------------
+\begin{titlepage}
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[primaire,line width=3pt]
+      ([xshift=1.2cm,yshift=-1.2cm]current page.north west) rectangle
+      ([xshift=-1.2cm,yshift=1.2cm]current page.south east);
+  \end{tikzpicture}
+  \centering
+  \logoEcole\par\vspace{0.4cm}
+  {\large\bfseries\color{primaire}\ecoleLong\par}
+  \vspace{1.5cm}
+  {\Large \diplome\par}
+  \vspace{1.2cm}
+  {\color{primaire}\rule{\linewidth}{1.5pt}}\par\vspace{0.4cm}
+  {\LARGE\bfseries\color{primaire}\titreRapport\par}
+  \vspace{0.3cm}
+  {\color{primaire}\rule{\linewidth}{1.5pt}}\par
+  \vspace{1.8cm}
+  \begin{minipage}[t]{0.47\textwidth}\raggedright
+    \textbf{Réalisé par :}\\ \auteur\\ \classe
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.47\textwidth}\raggedleft
+    \textbf{Encadré par :}\\ \encadrant
+  \end{minipage}
+  \vfill
+  {\large Année universitaire \anneeUniv\par}
+\end{titlepage}
+
+% ---------------------- Pages liminaires ----------------------
+\pagenumbering{roman}
+
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+% À compléter.
+Nous tenons à remercier \encadrant{} pour son accompagnement tout au long de ce projet,
+ainsi que l'ensemble du corps enseignant de \ecole.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+% ---------------------- Corps du rapport ----------------------
+\cleardoublepage
+\pagenumbering{arabic}
+
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\markboth{Introduction générale}{}
+Les réseaux informatiques des organisations produisent chaque jour des millions de connexions.
+Parmi elles se cachent des cyberattaques : dénis de service qui saturent un serveur, tentatives
+répétées de deviner un mot de passe, balayages qui cherchent les services ouverts. Plus une
+attaque est repérée tard, plus ses conséquences sont lourdes. Or les outils de détection
+classiques tournent sur une seule machine et analysent souvent le trafic après coup : ils ne
+suivent ni le volume, ni la vitesse du trafic actuel.
+
+Détecter une attaque au milieu de ce volume, assez vite pour réagir, est un problème Big Data.
+Ce projet y répond par une chaîne de traitement complète. Le trafic du jeu de données public
+CSE-CIC-IDS2018, soit environ 16~millions de flux, est d'abord nettoyé par un traitement batch
+Apache Spark. Il est ensuite rejoué dans Apache Kafka comme un trafic en direct. Spark Structured
+Streaming calcule des indicateurs sur des fenêtres de dix secondes et applique des règles à
+seuils pour détecter trois familles d'attaques : DDoS/DoS, force brute et scan de ports. Les
+résultats sont conservés dans Cassandra, Redis et Elasticsearch, et affichés dans un tableau de
+bord Kibana. Le système est enfin évalué : qualité de la détection, débit, latence et reprise
+après panne.
+
+Ce rapport est organisé en cinq chapitres :
+\begin{itemize}
+  \item le \textbf{chapitre 1} présente le contexte, la problématique, les objectifs et le jeu
+        de données ;
+  \item le \textbf{chapitre 2} étudie l'existant, dresse l'état de l'art et justifie les choix
+        technologiques ;
+  \item le \textbf{chapitre 3} décrit la conception : architecture, modélisation des données et
+        règles de détection ;
+  \item le \textbf{chapitre 4} décrit la réalisation de chaque brique ;
+  \item le \textbf{chapitre 5} présente les tests et l'évaluation du système, ainsi que ses
+        limites.
+\end{itemize}
+Une conclusion générale résume le travail accompli et propose des perspectives.
+
+\input{chapitres/chapitre1}
+\input{chapitres/chapitre2}
+\input{chapitres/chapitre3}
+\input{chapitres/chapitre4}
+\input{chapitres/chapitre5}
+\input{chapitres/conclusion}
+
+% ---------------------- Bibliographie ----------------------
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliographie}
+\begin{thebibliography}{99}
+\small
+
+\bibitem{denning1987}
+D.~E. Denning, « An Intrusion-Detection Model », \emph{IEEE Transactions on Software
+Engineering}, vol.~SE-13, n°~2, p.~222--232, 1987.
+
+\bibitem{roesch1999}
+M.~Roesch, « Snort: Lightweight Intrusion Detection for Networks », \emph{Proceedings of the
+13th USENIX LISA Conference}, 1999.
+
+\bibitem{paxson1999}
+V.~Paxson, « Bro: a system for detecting network intruders in real-time », \emph{Computer
+Networks}, vol.~31, n°~23--24, p.~2435--2463, 1999.
+
+\bibitem{tavallaee2009}
+M.~Tavallaee, E.~Bagheri, W.~Lu et A.~A. Ghorbani, « A detailed analysis of the KDD CUP 99 data
+set », \emph{IEEE Symposium on Computational Intelligence for Security and Defense Applications
+(CISDA)}, 2009.
+
+\bibitem{moustafa2015}
+N.~Moustafa et J.~Slay, « UNSW-NB15: a comprehensive data set for network intrusion detection
+systems », \emph{Military Communications and Information Systems Conference (MilCIS)}, 2015.
+
+\bibitem{sharafaldin2018}
+I.~Sharafaldin, A.~H. Lashkari et A.~A. Ghorbani, « Toward Generating a New Intrusion Detection
+Dataset and Intrusion Traffic Characterization », \emph{Proceedings of the 4th International
+Conference on Information Systems Security and Privacy (ICISSP)}, 2018.
+
+\bibitem{marz2015}
+N.~Marz et J.~Warren, \emph{Big Data: Principles and best practices of scalable realtime data
+systems}, Manning, 2015.
+
+\bibitem{kreps2014}
+J.~Kreps, « Questioning the Lambda Architecture », O'Reilly Radar, 2014.
+
+\bibitem{kreps2011}
+J.~Kreps, N.~Narkhede et J.~Rao, « Kafka: a Distributed Messaging System for Log Processing »,
+\emph{Proceedings of the NetDB Workshop}, 2011.
+
+\bibitem{toshniwal2014}
+A.~Toshniwal \emph{et al.}, « Storm@twitter », \emph{Proceedings of the ACM SIGMOD
+International Conference on Management of Data}, 2014.
+
+\bibitem{armbrust2018}
+M.~Armbrust \emph{et al.}, « Structured Streaming: A Declarative API for Real-Time Applications
+in Apache Spark », \emph{Proceedings of the ACM SIGMOD International Conference on Management of
+Data}, 2018.
+
+\bibitem{carbone2015}
+P.~Carbone \emph{et al.}, « Apache Flink: Stream and Batch Processing in a Single Engine »,
+\emph{Bulletin of the IEEE Computer Society Technical Committee on Data Engineering}, vol.~36,
+n°~4, 2015.
+
+\bibitem{zaharia2016}
+M.~Zaharia \emph{et al.}, « Apache Spark: A Unified Engine for Big Data Processing »,
+\emph{Communications of the ACM}, vol.~59, n°~11, p.~56--65, 2016.
+
+\bibitem{lakshman2010}
+A.~Lakshman et P.~Malik, « Cassandra: a decentralized structured storage system », \emph{ACM
+SIGOPS Operating Systems Review}, vol.~44, n°~2, p.~35--40, 2010.
+
+% ----- Étude de l'existant -----
+\bibitem{shah2018}
+S.~A.~R. Shah et B.~Issac, « Performance comparison of intrusion detection systems and
+application of machine learning to Snort system », \emph{Future Generation Computer Systems},
+vol.~80, p.~157--170, 2018. DOI : 10.1016/j.future.2017.10.016.
+
+\bibitem{park2017}
+W.~Park et S.~Ahn, « Performance Comparison and Detection Analysis in Snort and Suricata
+Environment », \emph{Wireless Personal Communications}, vol.~94, n°~2, p.~241--252, 2017.
+DOI : 10.1007/s11277-016-3209-9.
+
+\bibitem{hu2020}
+Q.~Hu, S.-Y. Yu et M.~R. Asghar, « Analysing performance issues of open-source intrusion
+detection systems in high-speed networks », \emph{Journal of Information Security and
+Applications}, vol.~51, 102426, 2020.
+
+\bibitem{waleed2022}
+A.~Waleed, A.~F. Jamali et A.~Masood, « Which open-source IDS? Snort, Suricata or Zeek »,
+\emph{Computer Networks}, vol.~213, 109116, 2022. DOI : 10.1016/j.comnet.2022.109116.
+
+\bibitem{khraisat2019}
+A.~Khraisat, I.~Gondal, P.~Vamplew et J.~Kamruzzaman, « Survey of intrusion detection systems:
+techniques, datasets and challenges », \emph{Cybersecurity}, vol.~2, article~20, 2019.
+DOI : 10.1186/s42400-019-0038-7.
+
+% ----- Jeux de données et leurs critiques -----
+\bibitem{ring2019}
+M.~Ring, S.~Wunderlich, D.~Scheuring, D.~Landes et A.~Hotho, « A survey of network-based
+intrusion detection data sets », \emph{Computers \& Security}, vol.~86, p.~147--167, 2019.
+DOI : 10.1016/j.cose.2019.06.005.
+
+\bibitem{engelen2021}
+G.~Engelen, V.~Rimmer et W.~Joosen, « Troubleshooting an Intrusion Detection Dataset: the
+CICIDS2017 Case Study », \emph{IEEE Security and Privacy Workshops (SPW)}, p.~7--12, 2021.
+DOI : 10.1109/SPW53761.2021.00009.
+
+\bibitem{liu2022}
+L.~Liu, G.~Engelen, T.~Lynar, D.~Essam et W.~Joosen, « Error Prevalence in NIDS datasets: A Case
+Study on CIC-IDS-2017 and CSE-CIC-IDS-2018 », \emph{IEEE Conference on Communications and
+Network Security (CNS)}, 2022. DOI : 10.1109/CNS56114.2022.9947235.
+
+\bibitem{lanvin2023}
+M.~Lanvin, P.-F. Gimenez, Y.~Han, F.~Majorczyk, L.~Mé et É.~Totel, « Errors in the CICIDS2017
+Dataset and the Significant Differences in Detection Performances It Makes », \emph{Risks and
+Security of Internet and Systems (CRiSIS 2022)}, LNCS, Springer, p.~18--33, 2023.
+DOI : 10.1007/978-3-031-31108-6\_2.
+
+\bibitem{leevy2020}
+J.~L. Leevy et T.~M. Khoshgoftaar, « A survey and analysis of intrusion detection models based
+on CSE-CIC-IDS2018 Big Data », \emph{Journal of Big Data}, vol.~7, article~104, 2020.
+DOI : 10.1186/s40537-020-00382-x.
+
+% ----- Méthodes de détection -----
+\bibitem{buczak2016}
+A.~L. Buczak et E.~Guven, « A Survey of Data Mining and Machine Learning Methods for Cyber
+Security Intrusion Detection », \emph{IEEE Communications Surveys \& Tutorials}, vol.~18, n°~2,
+p.~1153--1176, 2016.
+
+\bibitem{ferrag2020}
+M.~A. Ferrag, L.~Maglaras, S.~Moschoyiannis et H.~Janicke, « Deep learning for cyber security
+intrusion detection: Approaches, datasets, and comparative study », \emph{Journal of Information
+Security and Applications}, vol.~50, 102419, 2020.
+
+\bibitem{karatas2020}
+G.~Karatas, O.~Demir et O.~K. Sahingoz, « Increasing the Performance of Machine Learning-Based
+IDSs on an Imbalanced and Up-to-Date Dataset », \emph{IEEE Access}, vol.~8, p.~32150--32162,
+2020. DOI : 10.1109/ACCESS.2020.2973219.
+
+\bibitem{dhooge2020}
+L.~D'hooge, T.~Wauters, B.~Volckaert et F.~De~Turck, « Inter-dataset generalization strength of
+supervised machine learning methods for intrusion detection », \emph{Journal of Information
+Security and Applications}, vol.~54, 102564, 2020. DOI : 10.1016/j.jisa.2020.102564.
+
+\bibitem{sommer2010}
+R.~Sommer et V.~Paxson, « Outside the Closed World: On Using Machine Learning for Network
+Intrusion Detection », \emph{IEEE Symposium on Security and Privacy}, p.~305--316, 2010.
+DOI : 10.1109/SP.2010.25.
+
+\bibitem{wang2002}
+H.~Wang, D.~Zhang et K.~G. Shin, « Detecting SYN Flooding Attacks », \emph{IEEE INFOCOM},
+vol.~3, p.~1530--1539, 2002.
+
+\bibitem{jung2004}
+J.~Jung, V.~Paxson, A.~W. Berger et H.~Balakrishnan, « Fast Portscan Detection Using Sequential
+Hypothesis Testing », \emph{IEEE Symposium on Security and Privacy}, p.~211--225, 2004.
+
+\bibitem{lakhina2005}
+A.~Lakhina, M.~Crovella et C.~Diot, « Mining Anomalies Using Traffic Feature Distributions »,
+\emph{ACM SIGCOMM}, p.~217--228, 2005.
+
+% ----- Détection d'intrusions et Big Data -----
+\bibitem{zuech2015}
+R.~Zuech, T.~M. Khoshgoftaar et R.~Wald, « Intrusion detection and Big Heterogeneous Data: a
+survey », \emph{Journal of Big Data}, vol.~2, 2015. DOI : 10.1186/s40537-015-0013-4.
+
+\bibitem{ullah2019}
+F.~Ullah et M.~A. Babar, « Architectural Tactics for Big Data Cybersecurity Analytics Systems: A
+Review », \emph{Journal of Systems and Software}, vol.~151, p.~81--118, 2019.
+DOI : 10.1016/j.jss.2019.01.051.
+
+\bibitem{gupta2016}
+G.~P. Gupta et M.~Kulariya, « A Framework for Fast and Efficient Cyber Security Network
+Intrusion Detection Using Apache Spark », \emph{Procedia Computer Science}, vol.~93,
+p.~824--831, 2016. DOI : 10.1016/j.procs.2016.07.238.
+
+\bibitem{othman2018}
+S.~M. Othman, F.~M. Ba-Alwi, N.~T. Alsohybe et A.~Y. Al-Hashida, « Intrusion detection model
+using machine learning algorithm on Big Data environment », \emph{Journal of Big Data}, vol.~5,
+article~34, 2018. DOI : 10.1186/s40537-018-0145-4.
+
+\bibitem{belouch2018}
+M.~Belouch, S.~El~Hadaj et M.~Idhammad, « Performance evaluation of intrusion detection based on
+machine learning using Apache Spark », \emph{Procedia Computer Science}, vol.~127, p.~1--6,
+2018. DOI : 10.1016/j.procs.2018.01.091.
+
+\bibitem{faker2019}
+O.~Faker et E.~Dogdu, « Intrusion Detection Using Big Data and Deep Learning Techniques »,
+\emph{Proceedings of the ACM Southeast Conference}, p.~86--93, 2019.
+DOI : 10.1145/3299815.3314439.
+
+\bibitem{hagar2022}
+A.~A. Hagar et B.~W. Gawali, « Apache Spark and Deep Learning Models for High-Performance
+Network Intrusion Detection Using CSE-CIC-IDS2018 », \emph{Computational Intelligence and
+Neuroscience}, vol.~2022, article 3131153, 2022. DOI : 10.1155/2022/3131153.
+
+\bibitem{morfino2020}
+V.~Morfino et S.~Rampone, « Towards Near-Real-Time Intrusion Detection for IoT Devices using
+Supervised Learning and Apache Spark », \emph{Electronics}, vol.~9, n°~3, 444, 2020.
+DOI : 10.3390/electronics9030444.
+
+\bibitem{hafsa2019}
+M.~Hafsa et F.~Jemili, « Comparative Study between Big Data Analysis Techniques in Intrusion
+Detection », \emph{Big Data and Cognitive Computing}, vol.~3, n°~1, 1, 2019.
+DOI : 10.3390/bdcc3010001.
+
+\bibitem{lopez2019}
+M.~A. Lopez, D.~M.~F. Mattos, O.~C.~M.~B. Duarte et G.~Pujolle, « Toward a monitoring and threat
+detection system based on stream processing as a virtual network function for big data »,
+\emph{Concurrency and Computation: Practice and Experience}, vol.~31, 2019.
+DOI : 10.1002/cpe.5344.
+
+\bibitem{patil2022}
+N.~V. Patil, C.~R. Krishna et K.~Kumar, « SSK-DDoS: distributed stream processing framework
+based classification system for DDoS attacks », \emph{Cluster Computing}, vol.~25, n°~2,
+p.~1355--1372, 2022. DOI : 10.1007/s10586-022-03538-x.
+
+\bibitem{alghamdi2023}
+R.~Alghamdi et M.~Bellaïche, « An ensemble deep learning based IDS for IoT using Lambda
+architecture », \emph{Cybersecurity}, vol.~6, article~5, 2023.
+DOI : 10.1186/s42400-022-00133-w.
+
+\bibitem{kajiura2024}
+M.~Kajiura et J.~Nakamura, « Practical Performance of a Distributed Processing Framework for
+Machine-Learning-based NIDS », arXiv:2405.13066, 2024.
+
+\bibitem{oliveira2025}
+V.~M. de~Oliveira, H.~M. de~Oliveira, G.~M. Santos, J.~Geremias et E.~K. Viegas, « A Big Data
+Framework for Scalable and Cross-Dataset Capable Machine Learning in Network Intrusion Detection
+Systems », \emph{IEEE Access}, vol.~13, p.~129419--129431, 2025.
+DOI : 10.1109/ACCESS.2025.3589872.
+
+% ----- Technologies -----
+\bibitem{dobbelaere2017}
+P.~Dobbelaere et K.~S. Esmaili, « Kafka versus RabbitMQ: A comparative study of two industry
+reference publish/subscribe implementations », \emph{ACM International Conference on Distributed
+and Event-based Systems (DEBS)}, p.~227--238, 2017. DOI : 10.1145/3093742.3093908.
+
+\bibitem{chintapalli2016}
+S.~Chintapalli \emph{et al.}, « Benchmarking Streaming Computation Engines: Storm, Flink and
+Spark Streaming », \emph{IEEE International Parallel and Distributed Processing Symposium
+Workshops (IPDPSW)}, p.~1789--1792, 2016. DOI : 10.1109/IPDPSW.2016.138.
+
+\bibitem{karimov2018}
+J.~Karimov, T.~Rabl, A.~Katsifodimos, R.~Samarev, H.~Heiskanen et V.~Markl, « Benchmarking
+Distributed Stream Data Processing Systems », \emph{IEEE International Conference on Data
+Engineering (ICDE)}, p.~1519--1530, 2018. DOI : 10.1109/ICDE.2018.00169.
+
+\bibitem{cooper2010}
+B.~F. Cooper, A.~Silberstein, E.~Tam, R.~Ramakrishnan et R.~Sears, « Benchmarking cloud serving
+systems with YCSB », \emph{ACM Symposium on Cloud Computing (SoCC)}, p.~143--154, 2010.
+DOI : 10.1145/1807128.1807152.
+
+\bibitem{melnik2010}
+S.~Melnik, A.~Gubarev, J.~J. Long, G.~Romer, S.~Shivakumar, M.~Tolton et T.~Vassilakis,
+« Dremel: Interactive Analysis of Web-Scale Datasets », \emph{Proceedings of the VLDB
+Endowment}, vol.~3, n°~1--2, p.~330--339, 2010. DOI : 10.14778/1920841.1920886.
+
+% ----- Sites officiels (consultés en décembre 2026) -----
+\bibitem{web:snort}
+Snort~3, site officiel. \url{https://www.snort.org/snort3}
+
+\bibitem{web:suricata}
+Suricata, documentation officielle. \url{https://docs.suricata.io/}
+
+\bibitem{web:zeek}
+Zeek, documentation officielle. \url{https://docs.zeek.org/}
+
+\bibitem{web:wazuh}
+Wazuh, documentation officielle (architecture). \url{https://documentation.wazuh.com/}
+
+\bibitem{web:securityonion}
+Security Onion, documentation officielle. \url{https://docs.securityonion.net/}
+
+\bibitem{web:metron}
+Apache Attic, « Apache Metron ». \url{https://attic.apache.org/projects/metron.html}
+
+\bibitem{web:spot}
+Apache Incubator, « Apache Spot ». \url{https://incubator.apache.org/projects/spot.html}
+
+\bibitem{web:cicids2018}
+Canadian Institute for Cybersecurity, « CSE-CIC-IDS2018 on AWS ».
+\url{https://www.unb.ca/cic/datasets/ids-2018.html}
+
+\end{thebibliography}
+
+\end{document}

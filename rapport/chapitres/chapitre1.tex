@@ -1,0 +1,243 @@
+% =====================================================================
+%  Chapitre 1 — Contexte général du projet
+% =====================================================================
+\chapter{Contexte général du projet}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre situe le projet. Il présente d'abord le contexte de la cybersécurité et les limites
+des outils classiques face au volume du trafic réseau. Il formule ensuite la problématique et les
+objectifs, rappelle les notions de Big Data et de détection d'intrusions utiles à la suite,
+puis décrit le jeu de données CSE-CIC-IDS2018 et la démarche suivie.
+
+% ---------------------------------------------------------------------
+\section{Contexte}
+
+\subsection{La cybersécurité face à la croissance du trafic}
+Les entreprises dépendent de leurs réseaux pour presque toutes leurs activités : messagerie,
+applications métier, accès distants, services web. Chaque connexion produit un \emph{flux réseau},
+décrit par une adresse source, une adresse et un port de destination, une durée, un nombre de paquets
+et d'octets. Un réseau de taille moyenne génère plusieurs millions de flux par jour.
+
+Ce trafic est aussi la porte d'entrée des attaques : déni de service distribué (DDoS) qui sature un
+serveur, force brute sur les services SSH ou FTP pour deviner un mot de passe, balayage de ports pour
+repérer les services ouverts, injections SQL sur les applications web. Plus une attaque est
+détectée tard, plus ses conséquences sont lourdes : service indisponible, données volées,
+compromission d'autres machines.
+
+\subsection{Les limites des systèmes de détection classiques}
+Un \emph{système de détection d'intrusions} (IDS, \emph{Intrusion Detection System}) analyse le
+trafic pour signaler les comportements suspects. Les IDS traditionnels tournent sur une seule
+machine et analysent les journaux après coup, souvent par lots. Ils rencontrent trois limites :
+\begin{itemize}
+  \item \textbf{le volume} : une seule machine ne peut pas stocker ni parcourir des dizaines de
+        millions de flux en un temps raisonnable ;
+  \item \textbf{la vitesse} : une analyse différée de plusieurs heures ne permet pas de réagir
+        pendant l'attaque ;
+  \item \textbf{l'évolutivité} : ajouter de la capacité demande de changer de machine plutôt que
+        d'ajouter des nœuds.
+\end{itemize}
+Les technologies Big Data répondent à ces trois limites en répartissant le stockage et le calcul
+sur plusieurs nœuds, et en traitant les données au fil de leur arrivée.
+
+% ---------------------------------------------------------------------
+\section{Problématique}
+La question à laquelle ce projet répond est la suivante :
+
+\begin{center}
+\fbox{\parbox{0.9\linewidth}{\centering\itshape
+Comment concevoir une architecture Big Data capable d'ingérer un trafic réseau à fort débit,
+d'y détecter les cyberattaques en quelques secondes, et de conserver l'historique pour l'analyse,
+tout en limitant les fausses alertes et sans perdre de données en cas de panne ?}}
+\end{center}
+
+Cette question en contient plusieurs : quelle chaîne d'outils choisir pour l'ingestion, le
+traitement et le stockage ; comment écrire des règles de détection qui fonctionnent sur des
+fenêtres de temps courtes ; comment fixer les seuils pour séparer le trafic normal des attaques ;
+et comment garantir qu'un redémarrage ne fait ni perdre ni compter deux fois un flux.
+
+% ---------------------------------------------------------------------
+\section{Objectifs du projet}
+Le cahier des charges fixe cinq objectifs, résumés dans le tableau~\ref{tab:objectifs}.
+
+\begin{table}[H]
+\centering
+\caption{Objectifs du projet}
+\label{tab:objectifs}
+\begin{tabularx}{\linewidth}{>{\bfseries}c X}
+\toprule
+\textbf{N°} & \textbf{Objectif} \\
+\midrule
+1 & Traiter en batch, avec Apache Spark, l'historique complet du jeu de données
+    (environ 16 millions de flux) : nettoyage, conversion en Parquet, statistiques. \\
+2 & Simuler un trafic réseau réel en rejouant les flux dans Apache Kafka, à au moins
+    1~000 flux par seconde. \\
+3 & Détecter les attaques en temps réel avec Spark Structured Streaming
+    (DDoS/DoS, force brute, scan de ports). \\
+4 & Visualiser le trafic et les alertes dans un tableau de bord Kibana. \\
+5 & Évaluer le système : taux de détection, fausses alertes, débit et latence. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+À ces objectifs s'ajoute une exigence technique : utiliser au moins deux bases NoSQL de
+familles différentes. Le projet retient Apache Cassandra (orientée colonnes) pour l'historique
+et Redis (clé-valeur) pour l'état temps réel.
+
+% ---------------------------------------------------------------------
+\section{Notions fondamentales}
+
+\subsection{Le Big Data et ses caractéristiques}
+On parle de Big Data lorsque les données dépassent les capacités des outils classiques. On décrit
+souvent ce phénomène par les « 5 V » :
+\begin{itemize}
+  \item \textbf{Volume} : la quantité de données (ici 6,9~Go de CSV et près de 16 millions de flux) ;
+  \item \textbf{Vélocité} : la vitesse à laquelle elles arrivent et doivent être traitées
+        (au moins 1~000 flux par seconde) ;
+  \item \textbf{Variété} : la diversité des formats et des sources (80 attributs numériques et
+        catégoriels par flux) ;
+  \item \textbf{Véracité} : la qualité des données (valeurs manquantes, infinies, doublons,
+        horodatages invalides) ;
+  \item \textbf{Valeur} : l'information utile qu'on en tire (ici, les alertes de sécurité).
+\end{itemize}
+
+\subsection{Traitement par lots et traitement en flux}
+Le \textbf{traitement par lots} (\emph{batch}) porte sur un ensemble de données déjà stocké. Il
+convient au nettoyage, aux statistiques et au calibrage des seuils sur l'historique.
+Le \textbf{traitement en flux} (\emph{streaming}) traite les données au fur et à mesure de leur
+arrivée, sur des fenêtres de temps (par exemple 10 secondes). Il convient à la détection, qui
+doit produire une alerte pendant l'attaque. Une architecture qui combine les deux, comme celle de
+ce projet, s'apparente à une \emph{architecture Lambda}.
+
+\subsection{Les systèmes de détection d'intrusions}
+On distingue deux grandes approches :
+\begin{itemize}
+  \item la \textbf{détection par signatures}, qui recherche des motifs connus d'attaques ;
+  \item la \textbf{détection par anomalies}, qui signale un écart par rapport au comportement
+        normal (par exemple un nombre de connexions vers un port très supérieur à l'habitude).
+\end{itemize}
+Ce projet utilise des \textbf{règles à seuils} sur des indicateurs agrégés par fenêtre, une forme
+de détection par anomalies. Les seuils sont calibrés à partir du trafic normal de l'historique.
+
+% ---------------------------------------------------------------------
+\section{Présentation du jeu de données CSE-CIC-IDS2018}
+
+\subsection{Origine}
+Le jeu de données CSE-CIC-IDS2018 a été produit par le \emph{Canadian Institute for
+Cybersecurity} et le \emph{Communications Security Establishment} du Canada. Il reproduit le
+réseau d'une organisation sur dix jours de février et mars 2018, pendant lesquels des attaques
+réelles ont été lancées. Les flux ont été extraits avec l'outil CICFlowMeter, qui calcule
+environ 80 attributs par flux, et chaque flux porte une étiquette (\texttt{Benign} ou le nom de
+l'attaque). Les données sont publiques et disponibles sur un espace de stockage Amazon S3~\cite{web:cicids2018}.
+
+\subsection{Volume et qualité}
+Le tableau~\ref{tab:nettoyage} montre l'effet de chaque étape du nettoyage réalisé avec Spark.
+
+\begin{table}[H]
+\centering
+\caption{Volume du jeu de données à chaque étape du nettoyage}
+\label{tab:nettoyage}
+\begin{tabular}{lr}
+\toprule
+\textbf{Étape} & \textbf{Nombre de flux} \\
+\midrule
+Lignes brutes (10 fichiers CSV)                 & 16\,233\,002 \\
+Après suppression des en-têtes répétés         & 16\,232\,943 \\
+Après suppression des valeurs vides, NaN ou infinies & 16\,137\,183 \\
+Après suppression des doublons                  & 15\,727\,888 \\
+Après rejet des horodatages invalides (1970)   & \textbf{15\,727\,874} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Huit colonnes constantes ont été supprimées, il en reste 78. La conversion du CSV (6,9~Go) vers
+le format colonne Parquet (2,0~Go) divise la taille par 3,4 et accélère les lectures suivantes.
+
+\subsection{Répartition du trafic}
+Le trafic est très déséquilibré : 85~\% des flux sont normaux (tableau~\ref{tab:labels},
+figure~\ref{fig:labels}). Les attaques les plus fréquentes sont les DDoS et DoS ; certaines
+attaques web (injection SQL, XSS) ne comptent que quelques centaines de flux.
+
+\begin{table}[H]
+\centering
+\caption{Répartition des flux par étiquette (après nettoyage)}
+\label{tab:labels}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Étiquette} & \textbf{Flux} & \textbf{\%} \\
+\midrule
+Benign                    & 13\,374\,907 & 85,04 \\
+DDoS attack-HOIC          &    668\,461 &  4,25 \\
+DDoS attacks-LOIC-HTTP    &    576\,191 &  3,66 \\
+DoS attacks-Hulk          &    434\,873 &  2,76 \\
+Bot                       &    282\,310 &  1,79 \\
+Infiltration              &    160\,604 &  1,02 \\
+SSH-Bruteforce            &    117\,322 &  0,75 \\
+DoS attacks-GoldenEye     &     41\,455 &  0,26 \\
+FTP-BruteForce            &     39\,346 &  0,25 \\
+DoS attacks-SlowHTTPTest  &     19\,462 &  0,12 \\
+DoS attacks-Slowloris     &     10\,285 &  0,07 \\
+DDoS attack-LOIC-UDP      &      1\,730 &  0,01 \\
+Brute Force -Web          &         611 & <0,01 \\
+Brute Force -XSS          &         230 & <0,01 \\
+SQL Injection             &          87 & <0,01 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{repartition_labels.png}
+  \caption{Répartition des flux par type d'attaque}
+  \label{fig:labels}
+\end{figure}
+
+La figure~\ref{fig:volume} montre le volume de flux par jour. Le 20 février se distingue avec
+près de 7,9 millions de flux, à cause de l'attaque DDoS LOIC-HTTP.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{volume_par_jour.png}
+  \caption{Volume de flux par jour de capture}
+  \label{fig:volume}
+\end{figure}
+
+Enfin, la figure~\ref{fig:ports} présente les ports de destination les plus sollicités :
+DNS (53), HTTP (80), HTTPS (443) et RDP (3389) dominent. Les ports 21 (FTP) et 22 (SSH)
+apparaissent à cause des attaques par force brute.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{top_ports.png}
+  \caption{Ports de destination les plus fréquents}
+  \label{fig:ports}
+\end{figure}
+
+\subsection{Limites du jeu de données}
+Deux limites sont à garder en tête pour la suite. D'abord, le jeu ne contient aucune attaque
+étiquetée « scan de ports » : la règle correspondante ne pourra pas être évaluée avec les
+étiquettes. Ensuite, les adresses IP ne sont présentes que dans certains fichiers, ce qui
+restreint les indicateurs calculés par adresse source.
+
+% ---------------------------------------------------------------------
+\section{Démarche et planning}
+Le projet se déroule sur sept semaines, à partir du 23 octobre 2026, en quatre étapes :
+\begin{enumerate}
+  \item \textbf{Conception} : choix et justification de l'architecture, modélisation des données ;
+  \item \textbf{Déploiement} : environnement Docker, traitement batch, producteur Kafka,
+        détection en streaming, tableau de bord ;
+  \item \textbf{Intégration NoSQL} : écriture de l'historique dans Cassandra et de l'état temps
+        réel dans Redis ;
+  \item \textbf{Tests et évaluation} : performance (débit, latence), tolérance aux pannes,
+        qualité de la détection.
+\end{enumerate}
+Le code est versionné sur GitHub et l'environnement complet se lance avec une seule commande
+\texttt{docker compose up}, ce qui rend les résultats reproductibles.
+
+% ---------------------------------------------------------------------
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+Ce chapitre a présenté le contexte du projet, la problématique de la détection d'intrusions à
+grande échelle et les objectifs fixés. Il a décrit le jeu de données CSE-CIC-IDS2018 : près de
+16 millions de flux, très déséquilibrés, nettoyés et convertis en Parquet. Le chapitre suivant
+dresse l'état de l'art des systèmes de détection d'intrusions et des technologies Big Data.

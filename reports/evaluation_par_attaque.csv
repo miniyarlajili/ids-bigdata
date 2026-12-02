@@ -1,0 +1,3 @@
+attaque,fenetres_attaquees,fenetres_detectees,flux_attaque,flux_attaque_detectes,taux_detection_fenetres,taux_detection_flux,regles
+SSH-Bruteforce,42,40,234644,234630,0.9524,0.9999,BruteForce
+FTP-BruteForce,46,46,78692,78692,1.0,1.0,BruteForce

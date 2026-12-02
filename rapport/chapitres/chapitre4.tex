@@ -1,0 +1,314 @@
+% =====================================================================
+%  Chapitre 4 — Réalisation
+% =====================================================================
+\chapter{Réalisation}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+Ce chapitre décrit la mise en \oe uvre du système : l'environnement de travail, puis chaque
+brique dans l'ordre du chemin des données, c'est-à-dire le traitement batch, le producteur
+Kafka, la détection en flux, l'écriture dans les bases NoSQL et le tableau de bord. Il se
+termine par les difficultés rencontrées et les solutions apportées.
+
+% ---------------------------------------------------------------------
+\section{Environnement de travail}
+
+\subsection{Matériel et logiciels}
+Le projet a été réalisé sur un seul ordinateur sous Windows~10, avec 24~Go de mémoire et 16
+processeurs logiques. Docker Desktop dispose d'environ 6~Go de mémoire et de 4 processeurs :
+c'est dans cette enveloppe que tournent tous les services. Le code est écrit en Python
+(PySpark pour Spark) et versionné avec Git sur GitHub.
+
+\subsection{Déploiement avec Docker Compose}
+Le fichier \texttt{docker-compose.yml} déclare neuf services : Kafka, un service
+d'initialisation qui crée les topics, l'interface Kafka UI, le master et le worker Spark,
+Cassandra, Redis, Elasticsearch et Kibana. Une seule commande lance tout :
+\begin{verbatim}
+docker compose up -d
+\end{verbatim}
+Les versions des images sont fixées, pour que l'environnement soit identique d'une machine à
+l'autre. Kafka fonctionne en mode KRaft, sans ZooKeeper, ce qui supprime un service.
+
+L'image Spark est construite à partir de l'image officielle (\texttt{spark/Dockerfile}). Elle
+ajoute le connecteur Kafka de Spark et les bibliothèques Python nécessaires : pandas et
+matplotlib pour les statistiques, et les clients Elasticsearch, Cassandra et Redis. Tout est
+intégré à l'image : rien n'est téléchargé au lancement d'un traitement.
+
+\subsection{Organisation du projet}
+\begin{verbatim}
+ids-bigdata/
+|-- docker-compose.yml            tous les services
+|-- config/
+|   |-- detection_rules.yaml      seuils, fenêtres, connexions
+|   `-- cassandra/schema.cql      tables Cassandra
+|-- spark/
+|   |-- Dockerfile                image Spark du projet
+|   |-- batch/clean_and_stats.py  nettoyage, Parquet, statistiques
+|   `-- streaming/detect.py       détection en temps réel
+|-- producer/
+|   |-- producer.py               rejeu du trafic dans Kafka
+|   `-- synthetic_scan.py         scan de ports synthétique
+|-- evaluation/
+|   |-- run_campaign.py           rejeu de plusieurs journées
+|   |-- evaluate.py               détection comparée aux étiquettes
+|   `-- perf.py                   débit et latence
+|-- kibana/                       tableau de bord (générateur et export)
+|-- scripts/                      téléchargement, tests de performance
+|-- reports/                      statistiques et résultats
+`-- docs/                         guide du projet, déroulé de démonstration
+\end{verbatim}
+
+% ---------------------------------------------------------------------
+\section{Traitement batch de l'historique}
+Le script \texttt{spark/batch/clean\_and\_stats.py} transforme les dix fichiers CSV bruts
+(6,9~Go) en données propres. L'espace disque disponible étant faible, le traitement est découpé
+en quatre phases, de façon que Spark n'ait jamais à trier les 16~millions de lignes d'un coup.
+
+\begin{table}[H]
+\centering
+\caption{Les quatre phases du traitement batch et leur durée}
+\label{tab:phases}
+\small
+\begin{tabularx}{\linewidth}{l X r}
+\toprule
+\textbf{Phase} & \textbf{Travail effectué} & \textbf{Durée} \\
+\midrule
+A. Conversion   & Chaque CSV est lu, ses colonnes sont renommées et typées, puis il est écrit en Parquet de travail. Les lignes douteuses sont seulement marquées. & 171 s \\
+B. Bilan        & Comptage des en-têtes répétés et des lignes invalides ; recherche des colonnes constantes (minimum égal au maximum). & 314 s \\
+C. Doublons     & Suppression des doublons jour par jour, puis écriture du Parquet final partitionné par jour. & 478 s \\
+D. Statistiques & Volume par jour, répartition des étiquettes, ports les plus visés ; fichiers CSV et graphiques. & 22 s \\
+\midrule
+\textbf{Total}  & & \textbf{987 s} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Règles de nettoyage.} Une ligne est écartée dans quatre cas :
+\begin{itemize}
+  \item c'est une ligne d'en-tête répétée au milieu d'un fichier (59 lignes) ;
+  \item une valeur numérique est vide, non numérique ou infinie, ou un champ obligatoire
+        manque (95~760 lignes) ;
+  \item c'est le double exact d'une autre ligne (409~295 lignes) ;
+  \item son horodatage sort de la période de capture (14 lignes datées de 1970).
+\end{itemize}
+Huit colonnes qui ont la même valeur sur toutes les lignes sont supprimées : elles n'apportent
+aucune information. Le résultat compte 15~727~874 flux et 78 colonnes.
+
+\paragraph{Extrait du code.} Le typage et le marquage des lignes invalides s'écrivent avec
+l'API DataFrame de Spark :
+\begin{verbatim}
+df = spark.read.option("header", True).csv(path)
+df = df.withColumn("_hdr", F.col("label") == "Label")
+df = df.withColumn("timestamp",
+        F.to_timestamp("timestamp", "dd/MM/yyyy HH:mm:ss"))
+bad = F.lit(False)
+for c in numeric_cols(df.columns):
+    bad = bad | F.col(c).isNull() | F.isnan(c) \
+              | F.col(c).isin(float("inf"), float("-inf"))
+\end{verbatim}
+
+\paragraph{Astuces de mise en \oe uvre.}
+\begin{itemize}
+  \item \textbf{Reprise après interruption} : un fichier déjà converti n'est pas refait si on
+        relance le script.
+  \item \textbf{Doublons par jour} : deux lignes identiques ont le même horodatage, donc le
+        même jour. Dédoublonner un jour à la fois borne l'espace temporaire nécessaire.
+  \item \textbf{Option \texttt{-{}-delete-raw}} : chaque CSV est supprimé dès sa conversion,
+        pour libérer le disque au fil du traitement.
+\end{itemize}
+
+\paragraph{Résultat.} Le Parquet final pèse 2,0~Go contre 6,9~Go pour les CSV, soit 3,4 fois
+moins. Les statistiques produites sont celles présentées au chapitre~1
+(figures~\ref{fig:labels}, \ref{fig:volume} et \ref{fig:ports}).
+
+% ---------------------------------------------------------------------
+\section{Simulation du trafic : le producteur Kafka}
+Le script \texttt{producer/producer.py} rejoue l'historique comme un trafic en direct.
+\begin{enumerate}
+  \item Il lit le Parquet \textbf{jour par jour}, en ne chargeant que les colonnes utiles.
+  \item Il \textbf{trie} les flux par horodatage, pour respecter l'ordre chronologique.
+  \item Il envoie les flux par paquets toutes les 100~ms, en calant son rythme sur l'heure de
+        départ : le \textbf{débit réel} suit exactement le débit demandé (\texttt{-{}-rate}).
+  \item Il ajoute à chaque flux le champ \texttt{event\_time}, l'heure d'envoi.
+\end{enumerate}
+L'option \texttt{-{}-start-time} démarre le rejeu à une heure précise de la journée, par exemple
+juste avant une attaque, ce qui est pratique pour une démonstration. Le producteur attend la
+confirmation du broker pour chaque message (\texttt{acks="all"}).
+
+Un détail compte pour la détection : après une pause (chargement d'une journée), le producteur
+ne « rattrape » pas son retard. Sans cette précaution, il enverrait une rafale artificielle qui
+ressemblerait à une attaque.
+
+Le script \texttt{producer/synthetic\_scan.py} complète le producteur. Le jeu de données ne
+contenant aucun scan de ports étiqueté, il fabrique le trafic d'un scanneur : une même adresse
+source ouvre une connexion très courte vers 1~000 ports différents, à 100 ports par seconde.
+
+% ---------------------------------------------------------------------
+\section{Détection en temps réel avec Spark Structured Streaming}
+Le script \texttt{spark/streaming/detect.py} est le c\oe ur du système.
+
+\subsection{Lecture et préparation}
+Spark s'abonne au topic Kafka, décode chaque message JSON avec un schéma explicite et calcule
+les colonnes utiles aux règles :
+\begin{verbatim}
+raw = (spark.readStream.format("kafka")
+       .option("kafka.bootstrap.servers", "kafka:29092")
+       .option("subscribe", "network-flows")
+       .option("maxOffsetsPerTrigger", 50000)
+       .load())
+flows = (raw.select(F.from_json(F.col("value").cast("string"),
+                                FLOW_SCHEMA).alias("f")).select("f.*")
+         .withColumn("event_time", F.col("event_time").cast("timestamp"))
+         .withColumn("packets", F.col("tot_fwd_pkts") + F.col("tot_bwd_pkts"))
+         .withColumn("is_short",
+                     (F.col("flow_duration") < 1000000).cast("int"))
+         .withWatermark("event_time", "10 seconds"))
+\end{verbatim}
+L'option \texttt{maxOffsetsPerTrigger} limite la taille d'un micro-lot : après une panne, Spark
+rattrape son retard par tranches au lieu d'avaler tout le topic d'un coup.
+
+\subsection{Agrégations sur fenêtres}
+Les trois agrégations de la conception s'écrivent chacune en une requête. Voici celle qui sert
+aux règles DDoS/DoS et force brute :
+\begin{verbatim}
+sliding = F.window("event_time", "10 seconds", "5 seconds")
+by_port = (flows.groupBy(sliding, "dst_port")
+           .agg(F.count(F.lit(1)).alias("flows"),
+                F.sum("packets").alias("packets"),
+                F.sum("is_short").alias("short_flows"),
+                F.sum("is_attack").alias("attack_flows"),
+                F.max("event_time").alias("last_event")))
+\end{verbatim}
+La colonne \texttt{attack\_flows} est la vérité terrain recopiée pour l'évaluation ; les règles
+ne la lisent pas.
+
+\subsection{Application des règles et écriture}
+Chaque requête est démarrée en mode \emph{update}, avec un micro-lot toutes les deux secondes
+et un dossier de checkpoint :
+\begin{verbatim}
+(by_port.writeStream.queryName("ports")
+    .outputMode("update")
+    .foreachBatch(handler)
+    .option("checkpointLocation", "checkpoints/es/ports")
+    .trigger(processingTime="2 seconds")
+    .start())
+\end{verbatim}
+La fonction \texttt{handler} reçoit les fenêtres modifiées par le micro-lot. Elle ne rapatrie
+que les lignes utiles (les vingt ports les plus actifs de chaque fenêtre, les ports qui
+approchent un seuil et ceux qui reçoivent des flux d'attaque), applique les règles et construit
+les alertes. Une alerte contient son identifiant, son type, sa gravité, la fenêtre, la valeur
+mesurée, le seuil, et la \textbf{latence} : l'écart entre l'heure du dernier flux de la fenêtre
+et l'heure d'enregistrement.
+
+L'identifiant d'une alerte est \emph{déterministe} : il est formé de la règle, de la clé (port
+ou adresse) et du début de la fenêtre, par exemple
+\texttt{brute\_force|22|2026-12-01T20:38:45.000Z}. Une même alerte recalculée porte donc le même
+identifiant.
+
+% ---------------------------------------------------------------------
+\section{Intégration des bases NoSQL}
+Dans le même \texttt{foreachBatch}, les résultats partent vers quatre destinations.
+
+\subsection{Elasticsearch}
+Les documents sont envoyés par lots (API \emph{bulk}) dans les trois index du
+tableau~\ref{tab:index}, avec leur identifiant déterministe.
+
+\subsection{Cassandra : l'historique}
+Le trafic par seconde est inséré dans \texttt{traffic\_by\_window}, et chaque alerte dans
+\texttt{alerts\_by\_type} et \texttt{alerts\_by\_port}, avec des requêtes préparées. La clé
+primaire rend l'insertion idempotente. Les questions de la conception se posent alors
+directement en CQL, sans parcourir toute la table :
+\begin{verbatim}
+SELECT alert_time, dst_port, severity, metric_value, threshold
+FROM ids.alerts_by_type
+WHERE alert_type = 'BruteForce' AND day = '2026-12-01' LIMIT 3;
+
+ alert_time          | dst_port | severity | metric_value | threshold
+---------------------+----------+----------+--------------+-----------
+ 2026-12-01 20:39:00 |       22 |     high |         1638 |       100
+ 2026-12-01 20:38:55 |       22 |     high |         4782 |       100
+ 2026-12-01 20:38:50 |       22 |     high |         6611 |       100
+\end{verbatim}
+
+\subsection{Redis : l'état temps réel}
+À chaque micro-lot, Spark met à jour dans Redis la dernière seconde de trafic, la liste des
+dernières alertes et les compteurs par type. Pour ne pas compter deux fois une alerte
+recalculée, il pose d'abord une clé par alerte avec la commande \texttt{SET ... NX} : la
+commande échoue si la clé existe déjà, et l'alerte est alors ignorée. Exemple de lecture :
+\begin{verbatim}
+> HGETALL ids:counters:alerts
+BruteForce 10   total 10
+> HGETALL ids:thresholds
+connections_per_window 5000   short_connections_per_window 100
+packets_per_second 50000      distinct_ports 200
+\end{verbatim}
+
+\subsection{Kafka : diffusion des alertes}
+Chaque nouvelle alerte est aussi publiée dans le topic \texttt{ids-alerts}. Un autre système
+(messagerie, pare-feu, outil de tickets) peut s'y abonner sans rien changer à la détection.
+
+\subsection{Tolérance aux indisponibilités}
+Cassandra et Redis sont des destinations secondaires. Si l'une d'elles est arrêtée ou tombe en
+cours de route, l'erreur est signalée dans le journal et la détection continue vers
+Elasticsearch. Ce choix évite qu'une base annexe bloque la surveillance.
+
+% ---------------------------------------------------------------------
+\section{Tableau de bord Kibana}
+Le tableau de bord « IDS -- Supervision en temps réel » est décrit par le script
+\texttt{kibana/build\_dashboard.py}, qui le génère et l'importe dans Kibana. Il est aussi exporté
+dans \texttt{kibana/dashboard.ndjson}. Il se rafraîchit toutes les cinq secondes et contient huit
+éléments :
+\begin{itemize}
+  \item trois compteurs : flux analysés, nombre d'alertes, latence moyenne ;
+  \item la courbe du trafic par seconde, avec la part de flux d'attaque (vérité terrain) ;
+  \item la répartition des alertes par type et leur évolution dans le temps ;
+  \item les ports de destination les plus visés ;
+  \item le tableau des dernières alertes (type, gravité, port, valeur, seuil, latence).
+\end{itemize}
+
+\capture{kibana_dashboard.png}{Tableau de bord Kibana pendant le rejeu d'une attaque}{fig:kibana}
+
+\capture{spark_ui.png}{Interface de Spark : l'application de détection en cours d'exécution}{fig:sparkui}
+
+% ---------------------------------------------------------------------
+\section{Difficultés rencontrées et solutions}
+
+\begin{table}[H]
+\centering
+\caption{Difficultés rencontrées et solutions apportées}
+\label{tab:difficultes}
+\small
+\begin{tabularx}{\linewidth}{X X}
+\toprule
+\textbf{Difficulté} & \textbf{Solution} \\
+\midrule
+Espace disque insuffisant pour trier 16 millions de lignes. &
+  Batch en quatre phases, doublons traités jour par jour, suppression des CSV au fil de l'eau. \\
+14 flux datés de 1970, qui auraient été rejoués en premier. &
+  Rejet des horodatages hors de la période de capture, dans le batch et dans le producteur. \\
+Seuils dépendants du débit de rejeu. &
+  Calibrage à 1~000 flux par seconde et mise à l'échelle automatique (\texttt{replay\_rate}). \\
+Une force brute massive déclenchait aussi la règle DDoS/DoS. &
+  Priorité de la règle de force brute sur les ports 21 et 22. \\
+En mode \emph{update}, une même fenêtre est émise plusieurs fois. &
+  Identifiants déterministes dans Elasticsearch et Cassandra, clé \texttt{NX} dans Redis. \\
+Rafale artificielle après le chargement d'une journée par le producteur. &
+  Le producteur ne rattrape pas un retard supérieur à une seconde. \\
+Mémoire limitée (6~Go pour neuf services). &
+  Mémoire bornée par service ; Cassandra et Redis facultatifs pour la détection. \\
+Téléchargements bloqués depuis Docker par l'antivirus du poste (inspection TLS). &
+  Bibliothèques téléchargées sur le poste puis copiées dans l'image Spark. \\
+Aucun scan de ports étiqueté dans le jeu de données. &
+  Générateur de scan synthétique pour tester la règle. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+Ce chapitre a décrit la réalisation de chaque brique : un batch Spark en quatre phases qui
+nettoie 16~millions de flux en 16 minutes, un producteur qui rejoue le trafic au débit voulu,
+une détection en flux sur fenêtres glissantes, l'écriture des résultats dans Elasticsearch,
+Cassandra, Redis et Kafka, et un tableau de bord Kibana. Le chapitre suivant évalue le système :
+qualité de la détection, performance et tolérance aux pannes.

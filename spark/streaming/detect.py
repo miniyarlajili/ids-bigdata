@@ -16,6 +16,13 @@ Trois requêtes de streaming lisent le même topic :
 L'étiquette "label" du jeu de données n'est JAMAIS utilisée par les règles : elle est
 seulement recopiée (nombre de flux d'attaque, types d'attaque) pour l'évaluation.
 
+Stockage (persistance polyglotte) :
+  - Elasticsearch : recherche et tableau de bord Kibana (3 index) ;
+  - Cassandra     : historique durable (trafic par seconde, alertes par type et par port) ;
+  - Redis         : état temps réel (dernières alertes, compteurs, seuils actifs, anti-doublons) ;
+  - Kafka         : chaque nouvelle alerte est aussi publiée dans le topic ids-alerts.
+Cassandra et Redis sont facultatifs : s'ils sont arrêtés, la détection continue sans eux.
+
 Fiabilité : offsets Kafka et état des fenêtres sauvegardés dans des checkpoints ;
 chaque document Elasticsearch a un identifiant déterministe (fenêtre + clé), donc
 rejouer un micro-batch après une panne remplace les documents au lieu de les dupliquer.
@@ -27,11 +34,16 @@ Options utiles :
   --sink console        affiche les alertes au lieu de les envoyer à Elasticsearch
   --starting-offsets earliest   relit tout le topic au premier lancement
   --reset               efface les checkpoints (repartir de zéro)
+  --no-nosql            n'écrit pas dans Cassandra ni Redis
+  --replay-rate 2000    débit de rejeu (remplace replay_rate du fichier YAML)
+  --checkpoints DIR     dossier des checkpoints (par défaut : streaming.checkpoint_dir du YAML)
 """
 
 import argparse
+import json
 import os
 import shutil
+import time
 from datetime import datetime, timezone
 
 import yaml
@@ -59,9 +71,11 @@ ISO = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"   # format de date compris par Elasticsearc
 
 
 # ---------------------------------------------------------------- configuration
-def load_config(path: str) -> dict:
+def load_config(path: str, replay_rate: int | None = None) -> dict:
     with open(path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
+    if replay_rate:
+        cfg["replay_rate"] = replay_rate
     scale = cfg.get("replay_rate", 1000) / cfg.get("reference_rate", 1000)
     r = cfg["rules"]
     # seuils effectifs, mis à l'échelle du débit de rejeu
@@ -76,19 +90,38 @@ def load_config(path: str) -> dict:
 
 
 # ---------------------------------------------------------------- sorties
-class Sink:
-    """Envoie les documents vers Elasticsearch, ou les affiche (mode console)."""
+def parse_ts(value: str) -> datetime:
+    """'2026-12-01T10:00:00.000Z' -> datetime (UTC)."""
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
-    def __init__(self, cfg: dict, mode: str):
-        self.mode, self.es_cfg = mode, cfg["elasticsearch"]
+
+class Sink:
+    """Envoie les résultats vers Elasticsearch, Cassandra, Redis et Kafka (ou les affiche en mode console)."""
+
+    def __init__(self, cfg: dict, mode: str, nosql: bool = True, spark=None):
+        self.cfg, self.mode, self.es_cfg, self.spark = cfg, mode, cfg["elasticsearch"], spark
         self.seen_alerts = set()   # mode console : chaque alerte n'est affichée qu'une fois
+        self.published = set()     # alertes déjà publiées dans Kafka (depuis le démarrage)
+        self.cass = self.redis = None
         if mode == "es":
             from elasticsearch import Elasticsearch, helpers
             self.helpers = helpers
             self.es = Elasticsearch(f"http://{self.es_cfg['host']}:{self.es_cfg['port']}",
                                     request_timeout=30, retry_on_timeout=True, max_retries=5)
-            self.create_indices()
+            for attempt in range(30):          # Elasticsearch met 1 à 2 min à démarrer après docker compose up
+                try:
+                    self.create_indices()
+                    break
+                except Exception as e:
+                    if attempt == 29:
+                        raise
+                    print(f"[es] pas encore disponible ({type(e).__name__}), nouvel essai dans 5 s")
+                    time.sleep(5)
+            if nosql:
+                self.connect_cassandra()
+                self.connect_redis()
 
+    # ------------------------------------------------------------ Elasticsearch
     def create_indices(self):
         common = {"window_start": {"type": "date"}, "window_end": {"type": "date"},
                   "processed_at": {"type": "date"}, "last_event_time": {"type": "date"},
@@ -103,6 +136,111 @@ class Sink:
                                        settings={"number_of_replicas": 0, "refresh_interval": "1s"})
                 print(f"[es] index {name} créé")
 
+    # ------------------------------------------------------------ Cassandra (historique)
+    def connect_cassandra(self):
+        c = self.cfg["cassandra"]
+        try:
+            from cassandra.cluster import Cluster
+            from cassandra.concurrent import execute_concurrent_with_args
+            self.cass_exec = execute_concurrent_with_args
+            session = Cluster([c["host"]], port=c["port"], connect_timeout=10).connect(c["keyspace"])
+            self.cass_traffic = session.prepare(
+                "INSERT INTO traffic_by_window (day, window_start, window_end, flows, packets, bytes, "
+                "packets_per_sec, distinct_ports, short_flows) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            self.cass_by_type = session.prepare(
+                "INSERT INTO alerts_by_type (alert_type, day, alert_time, alert_id, dst_port, src_ip, "
+                "severity, metric_value, threshold, window_start, window_end) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            self.cass_by_port = session.prepare(
+                "INSERT INTO alerts_by_port (dst_port, day, alert_time, alert_id, alert_type, severity, "
+                "metric_value, threshold) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            self.cass = session
+            print(f"[cassandra] connecté au keyspace {c['keyspace']}")
+        except Exception as e:   # base arrêtée ou schéma absent : la détection continue sans elle
+            print(f"[cassandra] indisponible, écriture désactivée ({type(e).__name__}: {e})")
+
+    def cassandra_traffic(self, docs):
+        # La clé primaire (day, window_start) rend l'écriture idempotente : un rejeu remplace la ligne.
+        # La fenêtre dure 1 s, donc le nombre de paquets est aussi le débit en paquets/s.
+        rows = []
+        for d in docs:
+            ws, we = parse_ts(d["window_start"]), parse_ts(d["window_end"])
+            rows.append((ws.date(), ws, we, int(d["flows"]), int(d["packets"]), int(d["bytes"]),
+                         float(d["packets"]), int(d["distinct_ports"]), int(d["short_flows"] or 0)))
+        self.cass_exec(self.cass, self.cass_traffic, rows, concurrency=20)
+
+    def cassandra_alerts(self, alerts):
+        by_type, by_port = [], []
+        for a in alerts:
+            t, ws, we = parse_ts(a["alert_time"]), parse_ts(a["window_start"]), parse_ts(a["window_end"])
+            by_type.append((a["alert_type"], t.date(), t, a["alert_id"], a["dst_port"], a["src_ip"],
+                            a["severity"], a["metric_value"], a["threshold"], ws, we))
+            if a["dst_port"] is not None:
+                by_port.append((a["dst_port"], t.date(), t, a["alert_id"], a["alert_type"],
+                                a["severity"], a["metric_value"], a["threshold"]))
+        self.cass_exec(self.cass, self.cass_by_type, by_type, concurrency=20)
+        if by_port:
+            self.cass_exec(self.cass, self.cass_by_port, by_port, concurrency=20)
+
+    # ------------------------------------------------------------ Redis (état temps réel)
+    def connect_redis(self):
+        c = self.cfg["redis"]
+        try:
+            import redis
+            r = redis.Redis(host=c["host"], port=c["port"], decode_responses=True,
+                            socket_connect_timeout=5, socket_timeout=5)
+            r.ping()
+            # seuils actifs, lisibles par n'importe quelle autre application
+            r.hset(c["thresholds_key"], mapping={
+                "packets_per_second": self.cfg["thr"]["pps"],
+                "connections_per_window": self.cfg["thr"]["conn"],
+                "short_connections_per_window": self.cfg["thr"]["short"],
+                "distinct_ports": self.cfg["thr"]["ports"],
+                "replay_rate": self.cfg["replay_rate"], "updated_at": now_iso()})
+            self.redis = r
+            print("[redis] connecté, seuils actifs publiés dans", c["thresholds_key"])
+        except Exception as e:
+            print(f"[redis] indisponible, écriture désactivée ({type(e).__name__}: {e})")
+
+    def redis_alerts(self, alerts):
+        """Dernières alertes et compteurs. SET NX = anti-doublons : une alerte recalculée
+        (fenêtre mise à jour, rejeu après panne) n'est comptée qu'une seule fois."""
+        c = self.cfg["redis"]
+        pipe = self.redis.pipeline(transaction=False)
+        for a in alerts:
+            pipe.set(f"{c['dedup_prefix']}{a['alert_id']}", 1, nx=True, ex=c["dedup_ttl_seconds"])
+        is_new = pipe.execute()
+        pipe = self.redis.pipeline(transaction=False)
+        for a, new in zip(alerts, is_new):
+            if new:
+                pipe.lpush(c["latest_alerts_key"], json.dumps(a, ensure_ascii=False))
+                pipe.hincrby(c["counters_key"], a["alert_type"], 1)
+                pipe.hincrby(c["counters_key"], "total", 1)
+        pipe.ltrim(c["latest_alerts_key"], 0, c["latest_alerts_max"] - 1)
+        pipe.execute()
+
+    def redis_traffic(self, docs):
+        last = max(docs, key=lambda d: d["window_start"])
+        self.redis.hset(self.cfg["redis"]["traffic_key"], mapping={
+            "window_start": last["window_start"], "flows_per_sec": last["flows"],
+            "packets_per_sec": last["packets"], "attack_flows": last["attack_flows"] or 0,
+            "latency_s": last["latency_s"], "updated_at": last["processed_at"]})
+
+    # ------------------------------------------------------------ Kafka (diffusion des alertes)
+    def kafka_alerts(self, alerts):
+        new = [a for a in alerts if a["alert_id"] not in self.published]
+        if not new:
+            return
+        k = self.cfg["kafka"]
+        (self.spark.createDataFrame([(a["alert_id"], json.dumps(a, ensure_ascii=False)) for a in new],
+                                    "key string, value string")
+             .write.format("kafka").option("kafka.bootstrap.servers", k["bootstrap_servers"])
+             .option("topic", k["alerts_topic"]).save())
+        self.published.update(a["alert_id"] for a in new)
+        if len(self.published) > 100000:
+            self.published.clear()
+
+    # ------------------------------------------------------------ point d'entrée
     def send(self, index_key: str, docs: list[dict], id_field: str):
         if not docs:
             return
@@ -121,6 +259,18 @@ class Sink:
             return
         actions = ({"_index": self.es_cfg[index_key], "_id": d[id_field], "_source": d} for d in docs)
         self.helpers.bulk(self.es, actions, chunk_size=1000)
+        # Les autres stockages ne doivent jamais bloquer la détection : une erreur est signalée, pas propagée
+        for name, enabled, action in [
+                ("cassandra", self.cass and index_key == "traffic_index", self.cassandra_traffic),
+                ("cassandra", self.cass and index_key == "alerts_index", self.cassandra_alerts),
+                ("redis", self.redis and index_key == "traffic_index", self.redis_traffic),
+                ("redis", self.redis and index_key == "alerts_index", self.redis_alerts),
+                ("kafka", index_key == "alerts_index", self.kafka_alerts)]:
+            if enabled:
+                try:
+                    action(docs)
+                except Exception as e:
+                    print(f"[{name}] écriture échouée ({type(e).__name__}: {e})")
 
 
 def now_iso() -> str:
@@ -258,22 +408,28 @@ def main():
     p.add_argument("--starting-offsets", default="latest", choices=["latest", "earliest"],
                    help="où commencer au PREMIER lancement (ensuite : reprise au checkpoint)")
     p.add_argument("--reset", action="store_true", help="efface les checkpoints avant de démarrer")
+    p.add_argument("--no-nosql", action="store_true", help="ne pas écrire dans Cassandra ni Redis")
+    p.add_argument("--replay-rate", type=int, help="débit de rejeu en flux/s (remplace replay_rate du YAML)")
+    p.add_argument("--checkpoints", help="dossier des checkpoints (remplace streaming.checkpoint_dir du YAML)")
     args = p.parse_args()
 
-    cfg = load_config(args.config)
+    cfg = load_config(args.config, args.replay_rate)
     st, win, k = cfg["streaming"], cfg["window"], cfg["kafka"]
     print(f"[config] seuils effectifs (débit {cfg['replay_rate']} flux/s) : {cfg['thr']}")
 
-    checkpoints = os.path.join(st["checkpoint_dir"], args.sink)
+    checkpoints = os.path.join(args.checkpoints or st["checkpoint_dir"], args.sink)
     if args.reset:
         shutil.rmtree(checkpoints, ignore_errors=True)
 
     spark = (SparkSession.builder.appName("IDS-streaming-detect")
              .config("spark.sql.session.timeZone", "UTC")
              .config("spark.sql.shuffle.partitions", st["shuffle_partitions"])
+             # nombre de micro-lots d'état conservés dans les checkpoints (100 par défaut) :
+             # 10 suffisent pour reprendre après une panne et divisent l'espace disque par 10
+             .config("spark.sql.streaming.minBatchesToRetain", st.get("min_batches_to_retain", 10))
              .getOrCreate())
     spark.sparkContext.setLogLevel("WARN")
-    sink = Sink(cfg, args.sink)
+    sink = Sink(cfg, args.sink, nosql=not args.no_nosql, spark=spark)
 
     raw = (spark.readStream.format("kafka")
            .option("kafka.bootstrap.servers", k["bootstrap_servers"])
@@ -316,6 +472,7 @@ def main():
                        .agg(*common_aggs(),
                             F.sum("packets").alias("packets"),
                             F.sum("bytes").alias("bytes"),
+                            F.sum("is_short").alias("short_flows"),
                             F.approx_count_distinct("dst_port").alias("distinct_ports")))
 
     queries = [("ports", by_port, process_ports(cfg, sink)),

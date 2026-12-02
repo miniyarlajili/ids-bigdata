@@ -23,6 +23,7 @@ streaming:
   trigger: "2 seconds"            # un micro-batch toutes les 2 s (latence)
   max_offsets_per_trigger: 50000  # limite la taille d'un micro-batch (rattrapage après panne)
   checkpoint_dir: "/opt/project/checkpoints"
+  min_batches_to_retain: 10       # micro-lots d'état gardés dans les checkpoints (100 par défaut chez Spark)
   shuffle_partitions: 4           # petit cluster : 4 partitions au lieu de 200
   top_ports_per_window: 20        # ports les plus actifs envoyés au tableau de bord
 
@@ -63,9 +64,13 @@ cassandra:
 redis:
   host: "redis"
   port: 6379
-  thresholds_key: "ids:thresholds"     # seuils calculés par le batch (prioritaires sur ce fichier)
-  latest_alerts_key: "ids:alerts:latest"
+  thresholds_key: "ids:thresholds"         # hash : seuils actifs, publiés au démarrage de la détection
+  latest_alerts_key: "ids:alerts:latest"   # liste : dernières alertes (JSON), la plus récente en tête
   latest_alerts_max: 100
+  counters_key: "ids:counters:alerts"      # hash : nombre d'alertes par type
+  traffic_key: "ids:traffic:current"       # hash : dernière seconde de trafic (flux/s, latence)
+  dedup_prefix: "ids:alert:seen:"          # anti-doublons : une clé par alerte déjà comptée
+  dedup_ttl_seconds: 3600
 
 elasticsearch:
   host: "elasticsearch"
