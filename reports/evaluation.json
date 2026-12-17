@@ -1,60 +1,7 @@
 {
   "periode": {
     "debut": "2026-12-01T20:59:12Z",
-    "fin": "2026-12-01T21:13:55Z"
-  },
-  "global": {
-    "par_attaque": [
-      {
-        "attaque": "SSH-Bruteforce",
-        "fenetres_attaquees": 42,
-        "fenetres_detectees": 40,
-        "flux_attaque": 234644,
-        "flux_attaque_detectes": 234630,
-        "taux_detection_fenetres": 0.9524,
-        "taux_detection_flux": 0.9999,
-        "regles": "BruteForce"
-      },
-      {
-        "attaque": "FTP-BruteForce",
-        "fenetres_attaquees": 46,
-        "fenetres_detectees": 46,
-        "flux_attaque": 78692,
-        "flux_attaque_detectes": 78692,
-        "taux_detection_fenetres": 1.0,
-        "taux_detection_flux": 1.0,
-        "regles": "BruteForce"
-      }
-    ],
-    "par_regle": [
-      {
-        "regle": "BruteForce",
-        "alertes": 86,
-        "justes": 86,
-        "fausses": 0,
-        "precision": 1.0
-      }
-    ],
-    "fenetres": {
-      "total": 166,
-      "vrais_positifs": 86,
-      "faux_positifs": 0,
-      "faux_negatifs": 0,
-      "vrais_negatifs": 80,
-      "taux_detection": 1.0,
-      "precision": 1.0,
-      "f1": 1.0,
-      "taux_fausses_alertes": 0.0
-    },
-    "fausses_alertes": []
-  },
-  "latence_alertes": {
-    "alertes": 86,
-    "moyenne_s": 3.0,
-    "mediane_s": 2.82,
-    "p95_s": 3.82,
-    "p99_s": 4.2,
-    "max_s": 5.94
+    "fin": "2026-12-11T22:56:30Z"
   },
   "par_rejeu": [
     {
@@ -107,6 +54,676 @@
         "taux_fausses_alertes": 0.0
       },
       "fausses_alertes": []
+    },
+    {
+      "name": "2018-02-15",
+      "date": "2018-02-15",
+      "rate": 1000,
+      "flows_sent": 1038132,
+      "start": "2026-12-01T21:13:55Z",
+      "end": "2026-12-01T21:32:13Z",
+      "par_attaque": [
+        {
+          "attaque": "DoS attacks-GoldenEye",
+          "fenetres_attaquees": 21,
+          "fenetres_detectees": 12,
+          "flux_attaque": 82910,
+          "flux_attaque_detectes": 69131,
+          "taux_detection_fenetres": 0.5714,
+          "taux_detection_flux": 0.8338,
+          "regles": "DDoS/DoS"
+        },
+        {
+          "attaque": "DoS attacks-Slowloris",
+          "fenetres_attaquees": 23,
+          "fenetres_detectees": 0,
+          "flux_attaque": 20570,
+          "flux_attaque_detectes": 0,
+          "taux_detection_fenetres": 0.0,
+          "taux_detection_flux": 0.0,
+          "regles": "-"
+        }
+      ],
+      "par_regle": [
+        {
+          "regle": "DDoS/DoS",
+          "alertes": 12,
+          "justes": 12,
+          "fausses": 0,
+          "precision": 1.0
+        }
+      ],
+      "fenetres": {
+        "total": 209,
+        "vrais_positifs": 12,
+        "faux_positifs": 0,
+        "faux_negatifs": 32,
+        "vrais_negatifs": 165,
+        "taux_detection": 0.2727,
+        "precision": 1.0,
+        "f1": 0.4285,
+        "taux_fausses_alertes": 0.0
+      },
+      "fausses_alertes": []
+    },
+    {
+      "name": "2018-02-16",
+      "date": "2018-02-16",
+      "rate": 1000,
+      "flows_sent": 900988,
+      "start": "2026-12-01T21:32:13Z",
+      "end": "2026-12-01T21:48:15Z",
+      "par_attaque": [
+        {
+          "attaque": "DoS attacks-Hulk",
+          "fenetres_attaquees": 179,
+          "fenetres_detectees": 19,
+          "flux_attaque": 869746,
+          "flux_attaque_detectes": 111326,
+          "taux_detection_fenetres": 0.1061,
+          "taux_detection_flux": 0.128,
+          "regles": "DDoS/DoS"
+        },
+        {
+          "attaque": "DoS attacks-SlowHTTPTest",
+          "fenetres_attaquees": 5,
+          "fenetres_detectees": 5,
+          "flux_attaque": 38924,
+          "flux_attaque_detectes": 38924,
+          "taux_detection_fenetres": 1.0,
+          "taux_detection_flux": 1.0,
+          "regles": "BruteForce"
+        }
+      ],
+      "par_regle": [
+        {
+          "regle": "BruteForce",
+          "alertes": 5,
+          "justes": 5,
+          "fausses": 0,
+          "precision": 1.0
+        },
+        {
+          "regle": "DDoS/DoS",
+          "alertes": 19,
+          "justes": 19,
+          "fausses": 0,
+          "precision": 1.0
+        }
+      ],
+      "fenetres": {
+        "total": 182,
+        "vrais_positifs": 23,
+        "faux_positifs": 0,
+        "faux_negatifs": 159,
+        "vrais_negatifs": 0,
+        "taux_detection": 0.1264,
+        "precision": 1.0,
+        "f1": 0.2244,
+        "taux_fausses_alertes": null
+      },
+      "fausses_alertes": []
+    },
+    {
+      "name": "2018-02-20-extrait",
+      "date": "2018-02-20",
+      "rate": 1000,
+      "flows_sent": 1000000,
+      "start": "2026-12-11T21:33:12Z",
+      "end": "2026-12-11T21:51:03Z",
+      "par_attaque": [
+        {
+          "attaque": "DDoS attacks-LOIC-HTTP",
+          "fenetres_attaquees": 166,
+          "fenetres_detectees": 26,
+          "flux_attaque": 622840,
+          "flux_attaque_detectes": 102831,
+          "taux_detection_fenetres": 0.1566,
+          "taux_detection_flux": 0.1651,
+          "regles": "DDoS/DoS"
+        }
+      ],
+      "par_regle": [
+        {
+          "regle": "DDoS/DoS",
+          "alertes": 26,
+          "justes": 26,
+          "fausses": 0,
+          "precision": 1.0
+        }
+      ],
+      "fenetres": {
+        "total": 205,
+        "vrais_positifs": 26,
+        "faux_positifs": 0,
+        "faux_negatifs": 140,
+        "vrais_negatifs": 39,
+        "taux_detection": 0.1566,
+        "precision": 1.0,
+        "f1": 0.2708,
+        "taux_fausses_alertes": 0.0
+      },
+      "fausses_alertes": []
+    },
+    {
+      "name": "2018-02-21",
+      "date": "2018-02-21",
+      "rate": 1000,
+      "flows_sent": 1031018,
+      "start": "2026-12-11T21:51:03Z",
+      "end": "2026-12-11T22:09:19Z",
+      "par_attaque": [
+        {
+          "attaque": "DDOS attack-HOIC",
+          "fenetres_attaquees": 210,
+          "fenetres_detectees": 69,
+          "flux_attaque": 1340382,
+          "flux_attaque_detectes": 660595,
+          "taux_detection_fenetres": 0.3286,
+          "taux_detection_flux": 0.4928,
+          "regles": "DDoS/DoS"
+        },
+        {
+          "attaque": "DDOS attack-LOIC-UDP",
+          "fenetres_attaquees": 2,
+          "fenetres_detectees": 2,
+          "flux_attaque": 4599,
+          "flux_attaque_detectes": 4599,
+          "taux_detection_fenetres": 1.0,
+          "taux_detection_flux": 1.0,
+          "regles": "DDoS/DoS"
+        }
+      ],
+      "par_regle": [
+        {
+          "regle": "DDoS/DoS",
+          "alertes": 69,
+          "justes": 69,
+          "fausses": 0,
+          "precision": 1.0
+        }
+      ],
+      "fenetres": {
+        "total": 211,
+        "vrais_positifs": 69,
+        "faux_positifs": 0,
+        "faux_negatifs": 141,
+        "vrais_negatifs": 1,
+        "taux_detection": 0.3286,
+        "precision": 1.0,
+        "f1": 0.4947,
+        "taux_fausses_alertes": 0.0
+      },
+      "fausses_alertes": []
+    },
+    {
+      "name": "2018-02-22",
+      "date": "2018-02-22",
+      "rate": 1000,
+      "flows_sent": 1039684,
+      "start": "2026-12-11T22:09:19Z",
+      "end": "2026-12-11T22:27:26Z",
+      "par_attaque": [
+        {
+          "attaque": "Brute Force -Web",
+          "fenetres_attaquees": 36,
+          "fenetres_detectees": 0,
+          "flux_attaque": 500,
+          "flux_attaque_detectes": 0,
+          "taux_detection_fenetres": 0.0,
+          "taux_detection_flux": 0.0,
+          "regles": "-"
+        },
+        {
+          "attaque": "Brute Force -XSS",
+          "fenetres_attaquees": 15,
+          "fenetres_detectees": 0,
+          "flux_attaque": 162,
+          "flux_attaque_detectes": 0,
+          "taux_detection_fenetres": 0.0,
+          "taux_detection_flux": 0.0,
+          "regles": "-"
+        },
+        {
+          "attaque": "SQL Injection",
+          "fenetres_attaquees": 12,
+          "fenetres_detectees": 0,
+          "flux_attaque": 120,
+          "flux_attaque_detectes": 0,
+          "taux_detection_fenetres": 0.0,
+          "taux_detection_flux": 0.0,
+          "regles": "-"
+        }
+      ],
+      "par_regle": [
+        {
+          "regle": "DDoS/DoS",
+          "alertes": 2,
+          "justes": 0,
+          "fausses": 2,
+          "precision": 0.0
+        }
+      ],
+      "fenetres": {
+        "total": 211,
+        "vrais_positifs": 0,
+        "faux_positifs": 2,
+        "faux_negatifs": 58,
+        "vrais_negatifs": 151,
+        "taux_detection": 0.0,
+        "precision": 0.0,
+        "f1": null,
+        "taux_fausses_alertes": 0.0131
+      },
+      "fausses_alertes": [
+        {
+          "window_start": "2026-12-11T22:16:35.000Z",
+          "dst_port": 80,
+          "alert_type": "DDoS/DoS",
+          "flows": 2186,
+          "short_flows": 904
+        },
+        {
+          "window_start": "2026-12-11T22:16:40.000Z",
+          "dst_port": 80,
+          "alert_type": "DDoS/DoS",
+          "flows": 2580,
+          "short_flows": 1341
+        }
+      ]
+    },
+    {
+      "name": "2018-02-28",
+      "date": "2018-02-28",
+      "rate": 1000,
+      "flows_sent": 602196,
+      "start": "2026-12-11T22:27:26Z",
+      "end": "2026-12-11T22:38:16Z",
+      "par_attaque": [
+        {
+          "attaque": "Infilteration",
+          "fenetres_attaquees": 27221,
+          "fenetres_detectees": 3,
+          "flux_attaque": 136448,
+          "flux_attaque_detectes": 8,
+          "taux_detection_fenetres": 0.0001,
+          "taux_detection_flux": 0.0001,
+          "regles": "BruteForce"
+        },
+        {
+          "attaque": "Bot",
+          "fenetres_attaquees": 2,
+          "fenetres_detectees": 0,
+          "flux_attaque": 2880,
+          "flux_attaque_detectes": 0,
+          "taux_detection_fenetres": 0.0,
+          "taux_detection_flux": 0.0,
+          "regles": "-"
+        }
+      ],
+      "par_regle": [
+        {
+          "regle": "BruteForce",
+          "alertes": 7,
+          "justes": 3,
+          "fausses": 4,
+          "precision": 0.4286
+        },
+        {
+          "regle": "DDoS/DoS",
+          "alertes": 3,
+          "justes": 0,
+          "fausses": 3,
+          "precision": 0.0
+        }
+      ],
+      "fenetres": {
+        "total": 123,
+        "vrais_positifs": 7,
+        "faux_positifs": 3,
+        "faux_negatifs": 41,
+        "vrais_negatifs": 72,
+        "taux_detection": 0.1458,
+        "precision": 0.7,
+        "f1": 0.2413,
+        "taux_fausses_alertes": 0.04
+      },
+      "fausses_alertes": [
+        {
+          "window_start": "2026-12-11T22:28:40.000Z",
+          "dst_port": 22,
+          "alert_type": "BruteForce",
+          "flows": 185,
+          "short_flows": 123
+        },
+        {
+          "window_start": "2026-12-11T22:29:20.000Z",
+          "dst_port": 22,
+          "alert_type": "BruteForce",
+          "flows": 191,
+          "short_flows": 136
+        },
+        {
+          "window_start": "2026-12-11T22:29:25.000Z",
+          "dst_port": 22,
+          "alert_type": "BruteForce",
+          "flows": 190,
+          "short_flows": 134
+        },
+        {
+          "window_start": "2026-12-11T22:32:00.000Z",
+          "dst_port": 443,
+          "alert_type": "DDoS/DoS",
+          "flows": 2882,
+          "short_flows": 1452
+        },
+        {
+          "window_start": "2026-12-11T22:32:05.000Z",
+          "dst_port": 443,
+          "alert_type": "DDoS/DoS",
+          "flows": 3165,
+          "short_flows": 1364
+        },
+        {
+          "window_start": "2026-12-11T22:32:50.000Z",
+          "dst_port": 3389,
+          "alert_type": "DDoS/DoS",
+          "flows": 5224,
+          "short_flows": 0
+        },
+        {
+          "window_start": "2026-12-11T22:36:05.000Z",
+          "dst_port": 22,
+          "alert_type": "BruteForce",
+          "flows": 144,
+          "short_flows": 102
+        }
+      ]
+    },
+    {
+      "name": "2018-03-02",
+      "date": "2018-03-02",
+      "rate": 1000,
+      "flows_sent": 1039072,
+      "start": "2026-12-11T22:38:16Z",
+      "end": "2026-12-11T22:56:30Z",
+      "par_attaque": [
+        {
+          "attaque": "Bot",
+          "fenetres_attaquees": 5477,
+          "fenetres_detectees": 33,
+          "flux_attaque": 561740,
+          "flux_attaque_detectes": 196192,
+          "taux_detection_fenetres": 0.006,
+          "taux_detection_flux": 0.3493,
+          "regles": "DDoS/DoS"
+        }
+      ],
+      "par_regle": [
+        {
+          "regle": "DDoS/DoS",
+          "alertes": 33,
+          "justes": 33,
+          "fausses": 0,
+          "precision": 1.0
+        }
+      ],
+      "fenetres": {
+        "total": 210,
+        "vrais_positifs": 33,
+        "faux_positifs": 0,
+        "faux_negatifs": 122,
+        "vrais_negatifs": 55,
+        "taux_detection": 0.2129,
+        "precision": 1.0,
+        "f1": 0.3511,
+        "taux_fausses_alertes": 0.0
+      },
+      "fausses_alertes": []
     }
-  ]
+  ],
+  "global": {
+    "par_attaque": [
+      {
+        "attaque": "DDOS attack-HOIC",
+        "fenetres_attaquees": 210,
+        "fenetres_detectees": 69,
+        "flux_attaque": 1340382,
+        "flux_attaque_detectes": 660595,
+        "taux_detection_fenetres": 0.3286,
+        "taux_detection_flux": 0.4928,
+        "regles": "DDoS/DoS"
+      },
+      {
+        "attaque": "DoS attacks-Hulk",
+        "fenetres_attaquees": 179,
+        "fenetres_detectees": 19,
+        "flux_attaque": 869746,
+        "flux_attaque_detectes": 111326,
+        "taux_detection_fenetres": 0.1061,
+        "taux_detection_flux": 0.128,
+        "regles": "DDoS/DoS"
+      },
+      {
+        "attaque": "DDoS attacks-LOIC-HTTP",
+        "fenetres_attaquees": 166,
+        "fenetres_detectees": 26,
+        "flux_attaque": 622840,
+        "flux_attaque_detectes": 102831,
+        "taux_detection_fenetres": 0.1566,
+        "taux_detection_flux": 0.1651,
+        "regles": "DDoS/DoS"
+      },
+      {
+        "attaque": "Bot",
+        "fenetres_attaquees": 5479,
+        "fenetres_detectees": 33,
+        "flux_attaque": 564620,
+        "flux_attaque_detectes": 196192,
+        "taux_detection_fenetres": 0.006,
+        "taux_detection_flux": 0.3475,
+        "regles": "DDoS/DoS"
+      },
+      {
+        "attaque": "SSH-Bruteforce",
+        "fenetres_attaquees": 42,
+        "fenetres_detectees": 40,
+        "flux_attaque": 234644,
+        "flux_attaque_detectes": 234630,
+        "taux_detection_fenetres": 0.9524,
+        "taux_detection_flux": 0.9999,
+        "regles": "BruteForce"
+      },
+      {
+        "attaque": "Infilteration",
+        "fenetres_attaquees": 27221,
+        "fenetres_detectees": 3,
+        "flux_attaque": 136448,
+        "flux_attaque_detectes": 8,
+        "taux_detection_fenetres": 0.0001,
+        "taux_detection_flux": 0.0001,
+        "regles": "BruteForce"
+      },
+      {
+        "attaque": "DoS attacks-GoldenEye",
+        "fenetres_attaquees": 21,
+        "fenetres_detectees": 12,
+        "flux_attaque": 82910,
+        "flux_attaque_detectes": 69131,
+        "taux_detection_fenetres": 0.5714,
+        "taux_detection_flux": 0.8338,
+        "regles": "DDoS/DoS"
+      },
+      {
+        "attaque": "FTP-BruteForce",
+        "fenetres_attaquees": 46,
+        "fenetres_detectees": 46,
+        "flux_attaque": 78692,
+        "flux_attaque_detectes": 78692,
+        "taux_detection_fenetres": 1.0,
+        "taux_detection_flux": 1.0,
+        "regles": "BruteForce"
+      },
+      {
+        "attaque": "DoS attacks-SlowHTTPTest",
+        "fenetres_attaquees": 5,
+        "fenetres_detectees": 5,
+        "flux_attaque": 38924,
+        "flux_attaque_detectes": 38924,
+        "taux_detection_fenetres": 1.0,
+        "taux_detection_flux": 1.0,
+        "regles": "BruteForce"
+      },
+      {
+        "attaque": "DoS attacks-Slowloris",
+        "fenetres_attaquees": 23,
+        "fenetres_detectees": 0,
+        "flux_attaque": 20570,
+        "flux_attaque_detectes": 0,
+        "taux_detection_fenetres": 0.0,
+        "taux_detection_flux": 0.0,
+        "regles": "-"
+      },
+      {
+        "attaque": "DDOS attack-LOIC-UDP",
+        "fenetres_attaquees": 2,
+        "fenetres_detectees": 2,
+        "flux_attaque": 4599,
+        "flux_attaque_detectes": 4599,
+        "taux_detection_fenetres": 1.0,
+        "taux_detection_flux": 1.0,
+        "regles": "DDoS/DoS"
+      },
+      {
+        "attaque": "Brute Force -Web",
+        "fenetres_attaquees": 36,
+        "fenetres_detectees": 0,
+        "flux_attaque": 500,
+        "flux_attaque_detectes": 0,
+        "taux_detection_fenetres": 0.0,
+        "taux_detection_flux": 0.0,
+        "regles": "-"
+      },
+      {
+        "attaque": "Brute Force -XSS",
+        "fenetres_attaquees": 15,
+        "fenetres_detectees": 0,
+        "flux_attaque": 162,
+        "flux_attaque_detectes": 0,
+        "taux_detection_fenetres": 0.0,
+        "taux_detection_flux": 0.0,
+        "regles": "-"
+      },
+      {
+        "attaque": "SQL Injection",
+        "fenetres_attaquees": 12,
+        "fenetres_detectees": 0,
+        "flux_attaque": 120,
+        "flux_attaque_detectes": 0,
+        "taux_detection_fenetres": 0.0,
+        "taux_detection_flux": 0.0,
+        "regles": "-"
+      }
+    ],
+    "par_regle": [
+      {
+        "regle": "BruteForce",
+        "alertes": 98,
+        "justes": 94,
+        "fausses": 4,
+        "precision": 0.9592
+      },
+      {
+        "regle": "DDoS/DoS",
+        "alertes": 164,
+        "justes": 159,
+        "fausses": 5,
+        "precision": 0.9695
+      }
+    ],
+    "fenetres": {
+      "total": 1517,
+      "vrais_positifs": 256,
+      "faux_positifs": 5,
+      "faux_negatifs": 693,
+      "vrais_negatifs": 563,
+      "taux_detection": 0.2698,
+      "precision": 0.9808,
+      "f1": 0.4232,
+      "taux_fausses_alertes": 0.0088
+    },
+    "fausses_alertes": [
+      {
+        "window_start": "2026-12-11T22:16:35.000Z",
+        "dst_port": 80,
+        "alert_type": "DDoS/DoS",
+        "flows": 2186,
+        "short_flows": 904
+      },
+      {
+        "window_start": "2026-12-11T22:16:40.000Z",
+        "dst_port": 80,
+        "alert_type": "DDoS/DoS",
+        "flows": 2580,
+        "short_flows": 1341
+      },
+      {
+        "window_start": "2026-12-11T22:28:40.000Z",
+        "dst_port": 22,
+        "alert_type": "BruteForce",
+        "flows": 185,
+        "short_flows": 123
+      },
+      {
+        "window_start": "2026-12-11T22:29:20.000Z",
+        "dst_port": 22,
+        "alert_type": "BruteForce",
+        "flows": 191,
+        "short_flows": 136
+      },
+      {
+        "window_start": "2026-12-11T22:29:25.000Z",
+        "dst_port": 22,
+        "alert_type": "BruteForce",
+        "flows": 190,
+        "short_flows": 134
+      },
+      {
+        "window_start": "2026-12-11T22:32:00.000Z",
+        "dst_port": 443,
+        "alert_type": "DDoS/DoS",
+        "flows": 2882,
+        "short_flows": 1452
+      },
+      {
+        "window_start": "2026-12-11T22:32:05.000Z",
+        "dst_port": 443,
+        "alert_type": "DDoS/DoS",
+        "flows": 3165,
+        "short_flows": 1364
+      },
+      {
+        "window_start": "2026-12-11T22:32:50.000Z",
+        "dst_port": 3389,
+        "alert_type": "DDoS/DoS",
+        "flows": 5224,
+        "short_flows": 0
+      },
+      {
+        "window_start": "2026-12-11T22:36:05.000Z",
+        "dst_port": 22,
+        "alert_type": "BruteForce",
+        "flows": 144,
+        "short_flows": 102
+      }
+    ]
+  },
+  "latence_alertes": {
+    "alertes": 262,
+    "moyenne_s": 3.2,
+    "mediane_s": 3.03,
+    "p95_s": 5.56,
+    "p99_s": 8.78,
+    "max_s": 10.6
+  }
 }

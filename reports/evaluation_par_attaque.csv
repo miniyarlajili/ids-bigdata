@@ -1,3 +1,15 @@
 attaque,fenetres_attaquees,fenetres_detectees,flux_attaque,flux_attaque_detectes,taux_detection_fenetres,taux_detection_flux,regles
+DDOS attack-HOIC,210,69,1340382,660595,0.3286,0.4928,DDoS/DoS
+DoS attacks-Hulk,179,19,869746,111326,0.1061,0.128,DDoS/DoS
+DDoS attacks-LOIC-HTTP,166,26,622840,102831,0.1566,0.1651,DDoS/DoS
+Bot,5479,33,564620,196192,0.006,0.3475,DDoS/DoS
 SSH-Bruteforce,42,40,234644,234630,0.9524,0.9999,BruteForce
+Infilteration,27221,3,136448,8,0.0001,0.0001,BruteForce
+DoS attacks-GoldenEye,21,12,82910,69131,0.5714,0.8338,DDoS/DoS
 FTP-BruteForce,46,46,78692,78692,1.0,1.0,BruteForce
+DoS attacks-SlowHTTPTest,5,5,38924,38924,1.0,1.0,BruteForce
+DoS attacks-Slowloris,23,0,20570,0,0.0,0.0,-
+DDOS attack-LOIC-UDP,2,2,4599,4599,1.0,1.0,DDoS/DoS
+Brute Force -Web,36,0,500,0,0.0,0.0,-
+Brute Force -XSS,15,0,162,0,0.0,0.0,-
+SQL Injection,12,0,120,0,0.0,0.0,-

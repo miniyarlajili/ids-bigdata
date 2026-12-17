@@ -91,7 +91,7 @@ python producer/producer.py --date 2018-02-21 --start-time 02:10 --limit 60000
 ### 7. Conclusion (1 min)
 > « Batch sur l'historique complet ; ingestion jusqu'à 5 000 flux/s sans perte ; alertes en
 > 3 secondes ; reprise exacte après une panne ; trois bases NoSQL alimentées en temps réel.
-> Sur la campagne de 8 journées : force brute détectée à 100 %, aucune fausse alerte ; mais les
+> Sur la campagne de 8 rejeux : force brute détectée à 100 %, 9 fausses alertes sur 262 ; mais les
 > attaques lentes ou discrètes échappent aux seuils — c'est la limite des règles, et la
 > perspective principale est d'ajouter un modèle de machine learning dans le même flux. »
 

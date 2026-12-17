@@ -1,31 +1,37 @@
 % =====================================================================
 %  Paragraphes d'analyse du chapitre 5 et de la conclusion.
-%  Version provisoire (campagne d'évaluation en cours : 3 rejeux sur 8 mesurés).
+%  Campagne complète : 8 rejeux mesurés (terminée le 11/12/2026).
 % =====================================================================
 
 \newcommand{\analyseDetection}{%
-Trois constats se dégagent. D'abord, les attaques par \textbf{force brute} (FTP et SSH) sont
-détectées dans toutes les fenêtres qui les contiennent, sans aucune fausse alerte : le nombre de
-connexions courtes vers les ports 21 et 22 est un indicateur très discriminant, puisque le trafic
-normal n'en compte jamais plus de 22 par fenêtre contre plusieurs milliers pendant l'attaque. Le
-DoS SlowHTTPTest, dirigé vers le port 21, est lui aussi détecté par cette règle.
+Quatre constats se dégagent. D'abord, les attaques par \textbf{force brute} (FTP et SSH) sont
+détectées en totalité : le nombre de connexions courtes vers les ports 21 et 22 est un indicateur
+très discriminant, puisque le trafic normal n'en compte jamais plus de 22 par fenêtre contre
+plusieurs milliers pendant l'attaque. Le DoS SlowHTTPTest, dirigé vers le port 21, est lui aussi
+détecté par cette règle.
 
 Ensuite, les \textbf{dénis de service volumétriques} sont détectés pendant leurs pics, mais pas sur
-toute leur durée : le DoS GoldenEye l'est dans 57~\% des fenêtres (83~\% des flux d'attaque) et le
-DoS Hulk dans 11~\% des fenêtres (13~\% des flux). La raison est le seuil de 5~000 connexions par
+toute leur durée : le DDoS LOIC-UDP est détecté en totalité, le DoS GoldenEye dans 57~\% des
+fenêtres (83~\% des flux d'attaque), le DDoS HOIC dans 33~\% des fenêtres (49~\% des flux), le DDoS
+LOIC-HTTP dans 16~\% et le DoS Hulk dans 11~\%. La raison est le seuil de 5~000 connexions par
 fenêtre, placé au-dessus du maximum du trafic normal (4~522) : pendant une grande partie de
 l'attaque, mélangée au trafic normal, le nombre de connexions reste sous ce seuil. Abaisser le
 seuil augmenterait les fausses alertes : c'est le compromis classique des règles à seuils.
 
+Le trafic du \textbf{botnet} (2~mars) est en partie signalé par la règle DDoS/DoS (35~\% des flux),
+lorsque son volume dépasse le seuil de connexions.
+
 Enfin, les attaques \textbf{lentes ou discrètes} ne sont pas détectées : le DoS Slowloris, qui
-garde peu de connexions ouvertes longtemps, ne dépasse aucun seuil de volume.
+garde peu de connexions ouvertes longtemps, les attaques web (quelques centaines de flux sur une
+journée) et l'infiltration ne dépassent aucun seuil de volume.
 }
 
 \newcommand{\analyseFenetres}{%
-La précision est de 100~\% : aucune alerte n'a été émise sur une fenêtre sans attaque. Le taux de
-détection par fenêtre est en revanche plus bas que le taux par flux, car une fenêtre est comptée
-« attaquée » dès qu'elle contient un seul flux d'attaque, y compris les fenêtres de début et de fin
-d'attaque ou les attaques lentes.
+La précision reste élevée : sur 262~alertes, 253 tombent sur une fenêtre attaquée et 9 sont de
+fausses alertes, toutes pendant les rejeux du 22 et du 28~février, où des pics de trafic normal
+dépassent les seuils. Le taux de détection par fenêtre est en revanche bas, car une fenêtre est
+comptée « attaquée » dès qu'elle contient un seul flux d'attaque, y compris les fenêtres de début
+et de fin d'attaque et celles des attaques lentes ou discrètes, que les seuils ne voient pas.
 }
 
 \newcommand{\verificationStockage}{%
@@ -37,9 +43,10 @@ Cassandra réécrites ont remplacé les précédentes.
 }
 
 \newcommand{\resultatsConclusion}{%
-Sur la campagne d'évaluation, les attaques par force brute sont détectées à 100~\% sans aucune
-fausse alerte, les dénis de service volumétriques pendant leurs pics, et les attaques lentes ou
-discrètes ne le sont pas. Les alertes arrivent en moins de 3~secondes en médiane. La chaîne
-traite 5~000 flux par seconde sans perte sur un seul poste, et une panne brutale de Spark n'a
-fait perdre ni dupliquer aucun des 120~000 flux du test, avec une reprise en 23,5~secondes.
+Sur la campagne d'évaluation (8~rejeux, 7,5~millions de flux), les attaques par force brute sont
+détectées à 100~\%, les dénis de service volumétriques pendant leurs pics, et les attaques lentes
+ou discrètes ne le sont pas ; 9~alertes sur 262 sont de fausses alertes. Les alertes arrivent en
+3~secondes en médiane. La chaîne traite 5~000 flux par seconde sans perte sur un seul poste, et
+une panne brutale de Spark n'a fait perdre ni dupliquer aucun des 120~000 flux du test, avec une
+reprise en 23,5~secondes.
 }

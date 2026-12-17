@@ -309,7 +309,23 @@ seconde, les alertes par type, les alertes dans le temps, les ports les plus vis
 
 ### Détection
 
-<<DETECTION>>
+Campagne de 8 rejeux à 1 000 flux/s (7 journées entières + un extrait du 20 février), 7,47 millions de flux.
+
+| Attaque | Part des flux d'attaque détectés | Règle déclenchée |
+|---|---|---|
+| Force brute FTP, force brute SSH | **100 %** | BruteForce |
+| DoS SlowHTTPTest | **100 %** | BruteForce |
+| DDoS LOIC-UDP | **100 %** | DDoS/DoS |
+| DoS GoldenEye | 83 % | DDoS/DoS |
+| DDoS HOIC | 49 % | DDoS/DoS |
+| Botnet | 35 % | DDoS/DoS |
+| DDoS LOIC-HTTP | 16 % | DDoS/DoS |
+| DoS Hulk | 13 % | DDoS/DoS |
+| DoS Slowloris, attaques web, infiltration | 0 % | aucune |
+
+- **262 alertes, dont 253 justes et 9 fausses** (précision 96,6 %) ; les fausses alertes viennent de pics de
+  trafic normal les 22 et 28 février.
+- **Latence des alertes** : médiane 3,0 s, 95e centile 5,6 s.
 
 ### Scan de ports (trafic synthétique)
 1 000 ports balayés en 10 s par une même adresse : **3 alertes « PortScan »**, 97 % des flux du scan dans une
@@ -518,7 +534,7 @@ Le déroulé minute par minute de la démonstration est dans **[DEMO.md](DEMO.md
    stocker, Kibana pour afficher — plus un traitement batch de l'historique. »
 3. « La détection : des règles à seuils sur des fenêtres glissantes de 10 secondes, avec des seuils calibrés
    sur le trafic normal. »
-4. « Les résultats : les attaques massives sont détectées en quelques secondes, presque sans fausse alerte,
+4. « Les résultats : les attaques massives sont détectées en quelques secondes, avec peu de fausses alertes (9 sur 262),
    à 1 000 flux/s et jusqu'à 5 000 ; aucun flux perdu, même après une panne. »
 5. « La limite : les attaques discrètes échappent aux seuils ; la suite logique est le machine learning. »
 

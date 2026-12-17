@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comprendre le projet IDS Big Data</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #1c2430; margin: 0; }
+  h1 { font-size: 21pt; color: #12355b; border-bottom: 3px solid #12355b; padding-bottom: 5px; margin: 0 0 12px; page-break-before: always; }
+  h2 { font-size: 14pt; color: #1d5c8f; margin: 20px 0 6px; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; color: #12355b; margin: 14px 0 4px; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 2px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 10pt; page-break-inside: avoid; }
+  th { background: #12355b; color: #fff; text-align: left; padding: 5px 7px; }
+  td { border: 1px solid #c9d3df; padding: 5px 7px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f4f7fb; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #eef2f7; padding: 1px 4px; border-radius: 3px; }
+  pre { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt; line-height: 1.35; background: #0f1b2b; color: #e6edf5;
+        padding: 9px 11px; border-radius: 5px; white-space: pre-wrap; word-break: break-word; margin: 6px 0 4px; page-break-inside: avoid; }
+  pre.cmd { background: #1f2d1f; color: #d9f5d0; }
+  .file { display: inline-block; background: #12355b; color: #fff; font-family: Consolas, monospace; font-size: 9pt; padding: 2px 8px; border-radius: 4px 4px 0 0; margin-top: 8px; }
+  .file + pre { margin-top: 0; border-top-left-radius: 0; }
+  .explain { background: #fff8e1; border-left: 4px solid #f0a500; padding: 6px 10px; margin: 4px 0 12px; font-size: 10.3pt; page-break-inside: avoid; }
+  .simple { background: #e8f4ea; border-left: 4px solid #2e8b57; padding: 7px 10px; margin: 8px 0; page-break-inside: avoid; }
+  .warn { background: #fdecea; border-left: 4px solid #c0392b; padding: 7px 10px; margin: 8px 0; page-break-inside: avoid; }
+  figure { margin: 10px 0 14px; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; max-height: 150mm; border: 1px solid #b8c4d2; }
+  figure img.small { max-width: 72%; }
+  figcaption { font-size: 9.5pt; color: #3d4b5c; margin-top: 4px; text-align: left; }
+  figcaption b { color: #12355b; }
+  .cover { page-break-before: avoid; text-align: center; padding-top: 55mm; }
+  .cover h1 { border: none; font-size: 28pt; page-break-before: avoid; }
+  .cover .sub { font-size: 14pt; color: #1d5c8f; margin-top: 6px; }
+  .cover .box { margin: 28mm auto 0; width: 78%; text-align: left; border: 2px solid #12355b; border-radius: 8px; padding: 12px 18px; font-size: 11pt; }
+  .toc td { border: none; padding: 3px 6px; background: none !important; }
+  .toc td:first-child { width: 28px; font-weight: bold; color: #1d5c8f; }
+  .step { display: inline-block; background: #f0a500; color: #1c2430; font-weight: bold; border-radius: 50%; width: 24px; height: 24px; text-align: center; line-height: 24px; margin-right: 6px; }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COUVERTURE -->
+<div class="cover">
+  <h1>Comprendre le projet<br>de A à Z</h1>
+  <div class="sub">Détection en temps réel des cyberattaques avec le Big Data<br>et le Machine Learning</div>
+  <div class="box">
+    <b>À quoi sert ce document ?</b>
+    <p>Il explique tout le projet avec des mots simples : à quoi il sert, quels logiciels sont installés,
+    comment ils sont reliés, ce que fait chaque fichier de code, et ce qu'on voit à l'écran.</p>
+    <p><b>Comment le lire ?</b> Dans l'ordre. Chaque chapitre suit le trajet d'une connexion réseau,
+    du fichier de départ jusqu'à l'alerte sur l'écran.</p>
+    <p>Les encadrés <span style="background:#e8f4ea;padding:1px 5px">verts</span> donnent l'idée en une phrase.
+    Les encadrés <span style="background:#fff8e1;padding:1px 5px">jaunes</span> expliquent un morceau de code.
+    Les encadrés <span style="background:#fdecea;padding:1px 5px">rouges</span> signalent un point à ne pas oublier.</p>
+  </div>
+  <p style="margin-top:20mm;color:#3d4b5c">Version du 16/12/2026 — dossier du projet : <code>C:\Users\Poste1-PC\projets\ids-bigdata\ids-bigdata</code></p>
+</div>
+
+<!-- ============================================================ SOMMAIRE -->
+<h1>Sommaire</h1>
+<table class="toc">
+  <tr><td>1</td><td>Le projet en une page</td></tr>
+  <tr><td>2</td><td>Les données de départ</td></tr>
+  <tr><td>3</td><td>L'architecture : le schéma complet</td></tr>
+  <tr><td>4</td><td>Ce qui est installé sur le poste</td></tr>
+  <tr><td>5</td><td>Les fichiers du projet, un par un</td></tr>
+  <tr><td>6</td><td>Étape 1 — Nettoyer l'historique (Spark batch)</td></tr>
+  <tr><td>7</td><td>Étape 2 — Rejouer le trafic (producteur + Kafka)</td></tr>
+  <tr><td>8</td><td>Étape 3 — Détecter en temps réel (Spark Streaming + règles)</td></tr>
+  <tr><td>9</td><td>Étape 4 — Garder les résultats (Elasticsearch, Cassandra, Redis)</td></tr>
+  <tr><td>10</td><td>Étape 5 — Voir à l'écran (Kibana)</td></tr>
+  <tr><td>11</td><td>Étape 6 — Le modèle de Machine Learning</td></tr>
+  <tr><td>12</td><td>Étape 7 — Vérifier que ça marche (évaluation)</td></tr>
+  <tr><td>13</td><td>Lancer le projet : les commandes dans l'ordre</td></tr>
+  <tr><td>14</td><td>Limites, et quoi dire à la soutenance</td></tr>
+  <tr><td>15</td><td>Petit dictionnaire</td></tr>
+</table>
+
+<!-- ============================================================ 1 -->
+<h1>1. Le projet en une page</h1>
+
+<h2>Le problème</h2>
+<p>Sur le réseau d'une entreprise passent des millions de connexions par jour. Parmi elles se cachent des attaques.
+Personne ne peut les surveiller à la main.</p>
+
+<table>
+  <tr><th>Attaque</th><th>Avec des mots simples</th></tr>
+  <tr><td><b>DDoS / DoS</b></td><td>Envoyer énormément de demandes à un serveur pour le faire tomber. Comme 10 000 personnes qui appellent le même standard en même temps.</td></tr>
+  <tr><td><b>Force brute</b></td><td>Essayer des milliers de mots de passe très vite sur un service de connexion (SSH, FTP).</td></tr>
+  <tr><td><b>Scan de ports</b></td><td>Tester toutes les « portes » d'une machine pour trouver celles qui sont ouvertes.</td></tr>
+  <tr><td><b>DoS lent (Slowloris)</b></td><td>Ouvrir peu de connexions, mais les garder ouvertes très longtemps pour bloquer le serveur. Attaque discrète.</td></tr>
+</table>
+
+<h2>Ce que fait le projet</h2>
+<div class="simple">Le projet regarde les connexions réseau <b>au moment où elles arrivent</b> et sonne une alarme
+en quelques secondes quand il voit une attaque.</div>
+
+<p>On peut le comparer à une usine avec un tapis roulant :</p>
+<table>
+  <tr><th>Dans l'usine</th><th>Dans le projet</th><th>Outil</th></tr>
+  <tr><td>Les cartons en stock</td><td>16 millions de connexions enregistrées</td><td>Fichiers CSV puis Parquet</td></tr>
+  <tr><td>L'ouvrier qui pose les cartons sur le tapis</td><td>Le programme qui envoie les connexions une par une</td><td>producteur Python</td></tr>
+  <tr><td>Le tapis roulant</td><td>La file d'attente : rien ne tombe, rien ne se perd</td><td>Kafka</td></tr>
+  <tr><td>L'inspecteur qui regarde le tapis</td><td>Le programme qui compte et qui décide « attaque ou pas »</td><td>Spark</td></tr>
+  <tr><td>Le chien renifleur à côté de l'inspecteur</td><td>Le modèle qui reconnaît les connexions suspectes à leur forme</td><td>Machine Learning</td></tr>
+  <tr><td>Les armoires d'archives</td><td>Les bases qui gardent les résultats</td><td>Elasticsearch, Cassandra, Redis</td></tr>
+  <tr><td>L'écran de contrôle</td><td>Les graphiques et les alertes en direct</td><td>Kibana</td></tr>
+</table>
+
+<h2>Deux façons de détecter, qui travaillent ensemble</h2>
+<table>
+  <tr><th></th><th>Les règles</th><th>Le modèle de Machine Learning</th></tr>
+  <tr><td><b>Idée</b></td><td>« S'il y a trop de connexions en 10 secondes, c'est une attaque. »</td><td>« Cette connexion ressemble à celles des attaques que j'ai déjà vues. »</td></tr>
+  <tr><td><b>Regarde</b></td><td>La quantité (le volume)</td><td>La forme de chaque connexion (durée, taille…)</td></tr>
+  <tr><td><b>Fort pour</b></td><td>Les attaques bruyantes : DDoS, force brute</td><td>Les attaques discrètes : Slowloris</td></tr>
+  <tr><td><b>Faible pour</b></td><td>Les attaques lentes, qui restent sous les seuils</td><td>L'infiltration et les attaques web</td></tr>
+</table>
+
+<!-- ============================================================ 2 -->
+<h1>2. Les données de départ</h1>
+
+<p>Le projet utilise un jeu de données public qui s'appelle <b>CSE-CIC-IDS2018</b>. C'est du vrai trafic réseau,
+enregistré pendant 10 jours en février et mars 2018 par un institut canadien de cybersécurité. De vraies attaques
+ont été lancées pendant l'enregistrement.</p>
+
+<div class="simple">Chaque ligne du jeu de données est une <b>connexion</b> entre deux machines (on dit aussi un « flux »).
+Elle est décrite par environ 80 mesures, et par une étiquette qui dit si c'était normal ou une attaque.</div>
+
+<h2>À quoi ressemble une connexion</h2>
+<table>
+  <tr><th>Colonne</th><th>Ce que c'est</th><th>Exemple</th></tr>
+  <tr><td><code>timestamp</code></td><td>Date et heure de la connexion</td><td>2018-02-14 02:00:00</td></tr>
+  <tr><td><code>dst_port</code></td><td>Le port visé, c'est-à-dire le service (22 = SSH, 80 = site web)</td><td>53</td></tr>
+  <tr><td><code>flow_duration</code></td><td>Durée de la connexion, en millionièmes de seconde</td><td>628</td></tr>
+  <tr><td><code>tot_fwd_pkts</code></td><td>Nombre de paquets envoyés</td><td>1</td></tr>
+  <tr><td><code>tot_bwd_pkts</code></td><td>Nombre de paquets reçus en retour</td><td>1</td></tr>
+  <tr><td><code>totlen_fwd_pkts</code></td><td>Taille totale envoyée, en octets</td><td>50</td></tr>
+  <tr><td><code>syn_flag_cnt</code> …</td><td>Drapeaux TCP : des petits signaux techniques dans la connexion</td><td>0</td></tr>
+  <tr><td><code>label</code></td><td><b>L'étiquette</b> : <code>Benign</code> (normal) ou le nom de l'attaque</td><td>Benign</td></tr>
+</table>
+
+<div class="warn"><b>Règle importante :</b> l'étiquette ne sert jamais aux règles de détection. C'est comme le corrigé d'un examen :
+on s'en sert seulement après, pour vérifier si le système avait raison. Le modèle de Machine Learning, lui, apprend avec
+l'étiquette, mais il est ensuite testé sur des connexions qu'il n'a jamais vues.</div>
+
+<h2>Les chiffres</h2>
+<table>
+  <tr><th>Mesure</th><th>Valeur</th></tr>
+  <tr><td>Lignes au départ</td><td>16 233 002</td></tr>
+  <tr><td>Connexions après nettoyage</td><td><b>15 727 874</b></td></tr>
+  <tr><td>Taille des fichiers de départ (CSV)</td><td>6,9 Go</td></tr>
+  <tr><td>Taille après conversion (Parquet)</td><td>2,0 Go, soit 3,4 fois plus petit</td></tr>
+  <tr><td>Trafic normal</td><td>85 %</td></tr>
+  <tr><td>Attaques</td><td>15 %, réparties en 14 types</td></tr>
+</table>
+
+<figure>
+  <img class="small" src="../reports/repartition_labels.png" alt="Répartition des étiquettes">
+  <figcaption><b>Capture — répartition des connexions par étiquette.</b> La grande barre est le trafic normal (Benign).
+  Les autres barres sont les attaques. Ce graphique est fabriqué par le traitement batch (chapitre 6).</figcaption>
+</figure>
+
+<h2>Pourquoi on parle de « Big Data »</h2>
+<ul>
+  <li><b>Volume</b> : 16 millions de lignes, 6,9 Go. Trop pour Excel.</li>
+  <li><b>Vitesse</b> : les connexions arrivent à 1 000 par seconde ou plus.</li>
+  <li><b>Variété</b> : 80 mesures différentes par connexion.</li>
+</ul>
+<p>Il faut donc des outils faits pour ça : Spark pour calculer, Kafka pour recevoir.</p>
+
+<!-- ============================================================ 3 -->
+<h1>3. L'architecture : le schéma complet</h1>
+
+<div class="simple">L'architecture, c'est le plan du projet : quelles sont les briques, et dans quel sens les données circulent.</div>
+
+<figure>
+<svg viewBox="0 0 760 656" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#12355b"/></marker>
+  </defs>
+  <!-- zones -->
+  <rect x="5" y="5" width="750" height="150" rx="8" fill="#eef4fb" stroke="#9db4cc"/>
+  <text x="15" y="24" font-size="13" font-weight="bold" fill="#12355b">PARTIE 1 — L'HISTORIQUE (une seule fois)</text>
+  <rect x="5" y="165" width="750" height="235" rx="8" fill="#fff6e6" stroke="#e0b86a"/>
+  <text x="130" y="184" font-size="13" font-weight="bold" fill="#8a5a00">PARTIE 2 — LE TEMPS RÉEL (en continu)</text>
+  <rect x="5" y="410" width="750" height="241" rx="8" fill="#eaf5ec" stroke="#8fc19c"/>
+  <text x="15" y="642" font-size="13" font-weight="bold" fill="#1f6b3a">PARTIE 3 — STOCKER ET AFFICHER</text>
+
+  <!-- partie 1 -->
+  <rect x="25" y="45" width="130" height="62" rx="6" fill="#fff" stroke="#12355b"/>
+  <text x="90" y="68" font-size="12" text-anchor="middle" font-weight="bold">Fichiers CSV</text>
+  <text x="90" y="84" font-size="10.5" text-anchor="middle">16 M de lignes</text>
+  <text x="90" y="98" font-size="10.5" text-anchor="middle">6,9 Go</text>
+
+  <rect x="200" y="45" width="150" height="62" rx="6" fill="#12355b"/>
+  <text x="275" y="68" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff">SPARK batch</text>
+  <text x="275" y="84" font-size="10.5" text-anchor="middle" fill="#fff">nettoie et compte</text>
+  <text x="275" y="98" font-size="9.5" text-anchor="middle" fill="#cfe0f2">clean_and_stats.py</text>
+
+  <rect x="395" y="45" width="140" height="62" rx="6" fill="#fff" stroke="#12355b"/>
+  <text x="465" y="68" font-size="12" text-anchor="middle" font-weight="bold">Parquet propre</text>
+  <text x="465" y="84" font-size="10.5" text-anchor="middle">15,7 M connexions</text>
+  <text x="465" y="98" font-size="10.5" text-anchor="middle">2,0 Go, rangé par jour</text>
+
+  <rect x="585" y="35" width="155" height="52" rx="6" fill="#7b3fa0"/>
+  <text x="662" y="56" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff">SPARK MLlib</text>
+  <text x="662" y="72" font-size="9.5" text-anchor="middle" fill="#ead9f5">train_model.py</text>
+  <rect x="585" y="97" width="155" height="46" rx="6" fill="#fff" stroke="#7b3fa0"/>
+  <text x="662" y="117" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#7b3fa0">Modèle entraîné</text>
+  <text x="662" y="132" font-size="9.5" text-anchor="middle">models/rf_flows</text>
+
+  <line x1="155" y1="76" x2="198" y2="76" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="350" y1="76" x2="393" y2="76" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="535" y1="66" x2="583" y2="62" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="662" y1="87" x2="662" y2="95" stroke="#7b3fa0" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- partie 2 -->
+  <rect x="25" y="205" width="150" height="62" rx="6" fill="#fff" stroke="#8a5a00"/>
+  <text x="100" y="228" font-size="12" text-anchor="middle" font-weight="bold">Producteur Python</text>
+  <text x="100" y="244" font-size="10.5" text-anchor="middle">rejoue 1 000 connexions/s</text>
+  <text x="100" y="258" font-size="9.5" text-anchor="middle" fill="#5a6676">producer.py</text>
+
+  <rect x="225" y="205" width="150" height="62" rx="6" fill="#d98a00"/>
+  <text x="300" y="228" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff">KAFKA</text>
+  <text x="300" y="244" font-size="10.5" text-anchor="middle" fill="#fff">file d'attente</text>
+  <text x="300" y="258" font-size="9.5" text-anchor="middle" fill="#fff0cf">topic network-flows</text>
+
+  <rect x="425" y="195" width="315" height="190" rx="6" fill="#12355b"/>
+  <text x="582" y="216" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#fff">SPARK Structured Streaming</text>
+  <text x="582" y="231" font-size="9.5" text-anchor="middle" fill="#cfe0f2">detect.py</text>
+  <rect x="438" y="240" width="289" height="34" rx="4" fill="#1d5c8f"/>
+  <text x="582" y="261" font-size="10.5" text-anchor="middle" fill="#fff">1. lit les connexions toutes les 2 secondes</text>
+  <rect x="438" y="279" width="289" height="34" rx="4" fill="#7b3fa0"/>
+  <text x="582" y="300" font-size="10.5" text-anchor="middle" fill="#fff">2. le modèle ML note chaque connexion</text>
+  <rect x="438" y="318" width="289" height="26" rx="4" fill="#1d5c8f"/>
+  <text x="582" y="335" font-size="10.5" text-anchor="middle" fill="#fff">3. compte par fenêtres de 10 secondes</text>
+  <rect x="438" y="349" width="289" height="26" rx="4" fill="#c0392b"/>
+  <text x="582" y="366" font-size="10.5" text-anchor="middle" fill="#fff">4. applique les règles → ALERTES</text>
+
+  <path d="M465,107 L465,150 L100,150 L100,203" fill="none" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="175" y1="236" x2="223" y2="236" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="375" y1="236" x2="423" y2="236" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M740,120 L750,120 L750,296 L729,296" fill="none" stroke="#7b3fa0" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="25" y="300" width="350" height="85" rx="6" fill="#fff" stroke="#8a5a00" stroke-dasharray="5,3"/>
+  <text x="35" y="319" font-size="10.5" font-weight="bold" fill="#8a5a00">Réglages lus par Spark</text>
+  <text x="35" y="336" font-size="10">config/detection_rules.yaml</text>
+  <text x="35" y="352" font-size="10">les seuils des règles, la taille des fenêtres,</text>
+  <text x="35" y="368" font-size="10">les réglages du modèle : on change sans toucher au code</text>
+  <line x1="375" y1="342" x2="423" y2="342" stroke="#8a5a00" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#a)"/>
+
+  <!-- partie 3 -->
+  <rect x="25" y="450" width="165" height="70" rx="6" fill="#1f6b3a"/>
+  <text x="107" y="472" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff">ELASTICSEARCH</text>
+  <text x="107" y="488" font-size="10" text-anchor="middle" fill="#fff">recherche rapide</text>
+  <text x="107" y="503" font-size="9.5" text-anchor="middle" fill="#d6efdc">3 index : trafic, ports, alertes</text>
+
+  <rect x="210" y="450" width="165" height="70" rx="6" fill="#1f6b3a"/>
+  <text x="292" y="472" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff">CASSANDRA</text>
+  <text x="292" y="488" font-size="10" text-anchor="middle" fill="#fff">historique durable</text>
+  <text x="292" y="503" font-size="9.5" text-anchor="middle" fill="#d6efdc">4 tables, rangées par jour</text>
+
+  <rect x="395" y="450" width="165" height="70" rx="6" fill="#1f6b3a"/>
+  <text x="477" y="472" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff">REDIS</text>
+  <text x="477" y="488" font-size="10" text-anchor="middle" fill="#fff">état du moment</text>
+  <text x="477" y="503" font-size="9.5" text-anchor="middle" fill="#d6efdc">dernières alertes, compteurs</text>
+
+  <rect x="580" y="450" width="160" height="70" rx="6" fill="#d98a00"/>
+  <text x="660" y="472" font-size="12" text-anchor="middle" font-weight="bold" fill="#fff">KAFKA</text>
+  <text x="660" y="488" font-size="10" text-anchor="middle" fill="#fff">diffusion des alertes</text>
+  <text x="660" y="503" font-size="9.5" text-anchor="middle" fill="#fff0cf">topic ids-alerts</text>
+
+  <path d="M582,385 L582,400 L107,400 L107,448" fill="none" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="292" y1="400" x2="292" y2="448" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="477" y1="400" x2="477" y2="448" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M582,400 L660,400 L660,448" fill="none" stroke="#12355b" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="25" y="555" width="350" height="66" rx="6" fill="#fff" stroke="#1f6b3a" stroke-width="2"/>
+  <text x="200" y="578" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#1f6b3a">KIBANA — l'écran de contrôle</text>
+  <text x="200" y="595" font-size="10.5" text-anchor="middle">2 tableaux de bord : supervision générale, modèle ML</text>
+  <text x="200" y="610" font-size="9.5" text-anchor="middle" fill="#5a6676">http://localhost:5601</text>
+  <line x1="107" y1="520" x2="107" y2="553" stroke="#1f6b3a" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="395" y="555" width="345" height="66" rx="6" fill="#fff" stroke="#5a6676" stroke-dasharray="5,3"/>
+  <text x="405" y="576" font-size="10.5" font-weight="bold">DOCKER fait tourner tout ça</text>
+  <text x="405" y="593" font-size="10">Chaque brique est une « boîte » (un conteneur).</text>
+  <text x="405" y="609" font-size="10">Un seul fichier les décrit toutes : docker-compose.yml</text>
+</svg>
+<figcaption><b>Schéma — l'architecture du projet.</b> Les flèches montrent le sens des données. En violet : ce qui concerne le Machine Learning.</figcaption>
+</figure>
+
+<h2>Lire le schéma en 3 parties</h2>
+<ol>
+  <li><b>L'historique</b> (bleu clair, en haut). On le fait une seule fois. Spark nettoie les 16 millions de lignes et les range.
+      Ensuite on entraîne le modèle de Machine Learning sur ces données propres.</li>
+  <li><b>Le temps réel</b> (orange, au milieu). Le producteur fait comme si les connexions arrivaient en direct.
+      Kafka les met en file d'attente. Spark les lit, le modèle les note, puis les règles décident s'il y a une alerte.</li>
+  <li><b>Stocker et afficher</b> (vert, en bas). Les résultats partent dans trois bases. Kibana lit Elasticsearch et dessine les graphiques.</li>
+</ol>
+
+<h2>Qui fait quoi, et pourquoi lui</h2>
+<table>
+  <tr><th>Outil</th><th>Son rôle</th><th>Pourquoi lui</th></tr>
+  <tr><td><b>Docker</b></td><td>Lance tous les logiciels</td><td>Une seule commande, et tout est identique sur n'importe quel ordinateur</td></tr>
+  <tr><td><b>Spark</b></td><td>Fait tous les calculs</td><td>Le même outil sert pour l'historique, le temps réel et le Machine Learning</td></tr>
+  <tr><td><b>Parquet</b></td><td>Format des données propres</td><td>3,4 fois plus petit que le CSV, et très rapide à relire</td></tr>
+  <tr><td><b>Kafka</b></td><td>File d'attente</td><td>Il garde les messages 6 heures : si Spark tombe en panne, rien n'est perdu</td></tr>
+  <tr><td><b>Elasticsearch</b></td><td>Base pour chercher</td><td>Kibana en a besoin pour dessiner ses graphiques</td></tr>
+  <tr><td><b>Cassandra</b></td><td>Base pour l'historique</td><td>Faite pour écrire beaucoup, tout le temps</td></tr>
+  <tr><td><b>Redis</b></td><td>Base pour l'instant présent</td><td>Tout est en mémoire : réponse immédiate</td></tr>
+  <tr><td><b>Kibana</b></td><td>Écran de contrôle</td><td>Des graphiques sans programmer</td></tr>
+</table>
+
+<div class="explain"><b>Pourquoi trois bases ?</b> Parce que chacune répond bien à une question différente.
+Cassandra : « que s'est-il passé tel jour ? ». Redis : « que se passe-t-il maintenant ? ».
+Elasticsearch : « trouve-moi toutes les alertes qui… ». Le cahier des charges demandait au moins deux bases NoSQL.</div>
+
+<!-- ============================================================ 4 -->
+<h1>4. Ce qui est installé sur le poste</h1>
+
+<div class="simple">Sur Windows, il n'y a que trois choses installées : <b>Docker Desktop</b>, <b>Python</b> et <b>Git</b>.
+Tous les autres logiciels (Spark, Kafka, les bases…) tournent <b>à l'intérieur de Docker</b>.</div>
+
+<h2>Installé directement sur Windows</h2>
+<table>
+  <tr><th>Logiciel</th><th>À quoi il sert ici</th></tr>
+  <tr><td><b>Docker Desktop</b></td><td>Fait tourner tous les conteneurs. Il doit être démarré avant tout le reste. Il a environ 6 Go de mémoire.</td></tr>
+  <tr><td><b>Python</b></td><td>Lance le producteur, les scripts d'évaluation et le script du tableau de bord.</td></tr>
+  <tr><td><b>Git</b></td><td>Garde l'historique du code et l'envoie sur GitHub.</td></tr>
+</table>
+
+<p>Les bibliothèques Python du poste sont dans le fichier <code>requirements.txt</code> :</p>
+<span class="file">requirements.txt</span>
+<pre>pandas>=2.0          # lire des tableaux de données
+pyarrow>=14.0        # lire les fichiers Parquet
+kafka-python>=2.0.3  # envoyer des messages dans Kafka
+pyyaml>=6.0          # lire le fichier de réglages .yaml</pre>
+<pre class="cmd">python -m pip install -r requirements.txt</pre>
+
+<h2>Les conteneurs Docker</h2>
+<p>Un conteneur est une « boîte » qui contient un logiciel déjà prêt. Le fichier <code>docker-compose.yml</code>
+décrit les dix boîtes du projet.</p>
+<table>
+  <tr><th>Conteneur</th><th>Logiciel et version</th><th>Rôle</th><th>Adresse sur le poste</th></tr>
+  <tr><td><code>kafka</code></td><td>Apache Kafka 3.8.0</td><td>File d'attente</td><td>localhost:9092</td></tr>
+  <tr><td><code>kafka-init</code></td><td>Apache Kafka 3.8.0</td><td>Crée les deux files (topics) puis s'arrête</td><td>—</td></tr>
+  <tr><td><code>kafka-ui</code></td><td>Kafka UI 0.7.2</td><td>Page web pour voir les messages</td><td>http://localhost:8090</td></tr>
+  <tr><td><code>spark-master</code></td><td>Apache Spark 3.5.3</td><td>Le chef : il distribue le travail</td><td>http://localhost:8080</td></tr>
+  <tr><td><code>spark-worker</code></td><td>Apache Spark 3.5.3</td><td>L'ouvrier : il fait les calculs (2 cœurs, 3 Go)</td><td>http://localhost:8081</td></tr>
+  <tr><td><code>elasticsearch</code></td><td>Elasticsearch 8.17.0</td><td>Base pour chercher</td><td>http://localhost:9200</td></tr>
+  <tr><td><code>kibana</code></td><td>Kibana 8.17.0</td><td>Tableaux de bord</td><td>http://localhost:5601</td></tr>
+  <tr><td><code>cassandra</code></td><td>Cassandra 4.1</td><td>Base pour l'historique</td><td>localhost:9042</td></tr>
+  <tr><td><code>redis</code></td><td>Redis 7.2</td><td>Base pour l'instant présent</td><td>localhost:6379</td></tr>
+</table>
+
+<span class="file">docker-compose.yml (extrait : Kafka)</span>
+<pre>  kafka:
+    image: apache/kafka:3.8.0          # quel logiciel, quelle version
+    container_name: kafka
+    ports:
+      - "9092:9092"                    # la porte ouverte vers Windows
+    environment:
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_LOG_RETENTION_HOURS: 6     # Kafka garde les messages 6 heures
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m   # mémoire limitée à 512 Mo</pre>
+<div class="explain"><b>Comment lire ce bloc.</b> <code>image</code> dit quel logiciel télécharger. <code>ports</code> ouvre une porte
+entre le conteneur et Windows. <code>environment</code> contient les réglages. Les autres conteneurs sont décrits de la même façon.</div>
+
+<h2>L'image Spark du projet</h2>
+<p>Pour Spark, on ne prend pas l'image toute faite : on en fabrique une avec ce qu'il faut en plus. C'est le rôle du fichier <code>spark/Dockerfile</code>.</p>
+<span class="file">spark/Dockerfile (extrait)</span>
+<pre>FROM apache/spark:3.5.3-scala2.12-java17-python3-ubuntu      # point de départ : Spark officiel
+
+RUN pip3 install pandas==2.2.3 pyarrow==17.0.0 matplotlib==3.9.2 pyyaml==6.0.2 elasticsearch==8.17.0
+
+# + le connecteur Kafka pour Spark (4 fichiers .jar téléchargés)
+# + les clients des bases
+RUN pip3 install --find-links /tmp/wheels cassandra-driver==3.29.2 redis==5.2.1</pre>
+<div class="explain"><b>Ce que ça ajoute à Spark :</b> le connecteur pour lire Kafka, les clients pour écrire dans Elasticsearch,
+Cassandra et Redis, et <code>matplotlib</code> pour dessiner les graphiques. Le Machine Learning (Spark MLlib) est déjà dans Spark :
+rien de plus à installer.</div>
+<pre class="cmd">docker compose build spark-master      # fabrique l'image (une seule fois)
+docker compose up -d                   # démarre tous les conteneurs
+docker compose ps                      # montre ce qui tourne
+docker compose down                    # arrête tout</pre>
+
+<figure>
+  <img src="captures/spark_master.png" alt="Interface Spark">
+  <figcaption><b>Capture — la page de Spark (http://localhost:8080).</b> « Alive Workers: 1 » : l'ouvrier est bien connecté au chef.
+  « Running Applications : IDS-streaming-detect » : le programme de détection est en train de tourner.</figcaption>
+</figure>
+
+<!-- ============================================================ 5 -->
+<h1>5. Les fichiers du projet, un par un</h1>
+
+<pre>ids-bigdata/
+├── docker-compose.yml            la liste de tous les conteneurs
+├── requirements.txt              les bibliothèques Python du poste
+├── README.md                     toutes les commandes, étape par étape
+├── config/
+│   ├── detection_rules.yaml      LES RÉGLAGES : seuils, fenêtres, modèle ML
+│   └── cassandra/schema.cql      les tables de Cassandra
+├── spark/
+│   ├── Dockerfile                la recette de l'image Spark
+│   ├── batch/clean_and_stats.py  ÉTAPE 1 : nettoyer l'historique
+│   ├── batch/train_model.py      ÉTAPE 6 : entraîner le modèle ML
+│   └── streaming/detect.py       ÉTAPES 3 et 4 : détecter en temps réel
+├── producer/
+│   ├── producer.py               ÉTAPE 2 : rejouer le trafic dans Kafka
+│   └── synthetic_scan.py         fabriquer un faux scan de ports pour tester
+├── kibana/build_dashboard.py     ÉTAPE 5 : créer les tableaux de bord
+├── evaluation/                   ÉTAPE 7 : mesurer si ça marche
+├── scripts/                      téléchargement des données, démonstration
+├── models/rf_flows/              le modèle ML entraîné
+├── reports/                      tous les résultats chiffrés et les graphiques
+├── data/                         les données (trop grosses pour Git)
+├── docs/                         les guides, dont celui-ci
+└── rapport/                      le rapport LaTeX</pre>
+
+<table>
+  <tr><th>Fichier</th><th>Lignes</th><th>Ce qu'il fait, en une phrase</th></tr>
+  <tr><td><code>spark/batch/clean_and_stats.py</code></td><td>297</td><td>Transforme les CSV bruts en Parquet propre et calcule des statistiques.</td></tr>
+  <tr><td><code>producer/producer.py</code></td><td>182</td><td>Lit le Parquet et envoie les connexions dans Kafka, à la vitesse demandée.</td></tr>
+  <tr><td><code>spark/streaming/detect.py</code></td><td>560</td><td>Le cœur : lit Kafka, compte, applique les règles et le modèle, écrit les alertes.</td></tr>
+  <tr><td><code>config/detection_rules.yaml</code></td><td>127</td><td>Tous les chiffres réglables du projet.</td></tr>
+  <tr><td><code>spark/batch/train_model.py</code></td><td>205</td><td>Entraîne et teste le modèle de Machine Learning.</td></tr>
+  <tr><td><code>kibana/build_dashboard.py</code></td><td>251</td><td>Crée les deux tableaux de bord dans Kibana.</td></tr>
+  <tr><td><code>evaluation/run_campaign.py</code></td><td>89</td><td>Rejoue plusieurs journées à la suite et note les horaires.</td></tr>
+  <tr><td><code>evaluation/evaluate.py</code></td><td>281</td><td>Compare les alertes aux étiquettes : combien d'attaques trouvées, combien de fausses alertes.</td></tr>
+  <tr><td><code>evaluation/perf.py</code></td><td>67</td><td>Mesure le débit et le temps de réaction.</td></tr>
+  <tr><td><code>evaluation/fault_test.py</code></td><td>144</td><td>Coupe Spark en plein travail, le relance, vérifie que rien n'est perdu.</td></tr>
+  <tr><td><code>producer/synthetic_scan.py</code></td><td>63</td><td>Fabrique un scan de ports, car le jeu de données n'en contient pas.</td></tr>
+  <tr><td><code>scripts/download_all.ps1</code></td><td>59</td><td>Télécharge les 10 fichiers du jeu de données.</td></tr>
+  <tr><td><code>scripts/load_daily_stats.py</code></td><td>53</td><td>Copie les statistiques par jour dans Cassandra.</td></tr>
+</table>
+
+<!-- ============================================================ 6 -->
+<h1>6. Étape 1 — Nettoyer l'historique</h1>
+<p><span class="step">1</span><b>Fichier :</b> <code>spark/batch/clean_and_stats.py</code> — <b>Outil :</b> Spark en mode « batch » (tout d'un coup).</p>
+
+<div class="simple">Les fichiers de départ sont sales : lignes en double, cases vides, valeurs impossibles.
+Cette étape les nettoie et les range dans un format compact, un dossier par jour.</div>
+
+<h2>Les 4 phases</h2>
+<table>
+  <tr><th>Phase</th><th>Ce qu'elle fait</th><th>Image</th><th>Durée</th></tr>
+  <tr><td>A. Conversion</td><td>Lit chaque CSV, donne le bon type à chaque colonne (nombre, texte, date), écrit en Parquet</td><td>Ranger des feuilles volantes dans des classeurs</td><td>171 s</td></tr>
+  <tr><td>B. Bilan</td><td>Compte les lignes invalides et les colonnes inutiles</td><td>Faire l'inventaire</td><td>314 s</td></tr>
+  <tr><td>C. Doublons</td><td>Supprime les lignes en double, jour par jour</td><td>Jeter les photocopies</td><td>478 s</td></tr>
+  <tr><td>D. Statistiques</td><td>Calcule les totaux et dessine les graphiques</td><td>Faire le bilan chiffré</td><td>22 s</td></tr>
+</table>
+
+<span class="file">spark/batch/clean_and_stats.py — lire un CSV et repérer les mauvaises lignes</span>
+<pre>def typed_with_flags(spark, path):
+    df = spark.read.option("header", True).csv(path)          # tout en texte au départ
+    df = df.toDF(*[to_snake(c) for c in df.columns])          # 'Flow Byts/s' -> 'flow_byts_s'
+    df = df.withColumn("_hdr", F.col("label") == "Label")     # en-tête répétée dans le fichier
+    for c in df.columns:
+        if c in INT_COLS:
+            df = df.withColumn(c, F.col(c).cast("int"))       # nombre entier
+        elif c not in TEXT_COLS and c not in FLAGS:
+            df = df.withColumn(c, F.col(c).cast("double"))    # nombre à virgule
+    df = df.withColumn("timestamp", F.to_timestamp("timestamp", "dd/MM/yyyy HH:mm:ss"))
+
+    bad = F.lit(False)                                        # vide, NaN ou infini
+    for c in numeric_cols(df.columns):
+        bad = bad | F.col(c).isNull() | F.isnan(c) | F.col(c).isin(float("inf"), float("-inf"))
+    return df.withColumn("_bad", bad).withColumn("date", F.to_date("timestamp"))</pre>
+<div class="explain"><b>Explication.</b> Spark lit le fichier, renomme les colonnes avec des noms simples, puis transforme chaque colonne
+en nombre ou en date. Ensuite il ajoute deux petites marques à chaque ligne : <code>_hdr</code> si la ligne est un titre recopié par erreur,
+<code>_bad</code> si une valeur est vide ou impossible. Ces lignes marquées seront retirées plus tard.</div>
+
+<span class="file">spark/batch/clean_and_stats.py — supprimer les doublons et ranger par jour</span>
+<pre>    ( ... .dropDuplicates()                                   # enlève les lignes identiques
+          .write.mode("overwrite").partitionBy("date").parquet(output) )   # un dossier par jour</pre>
+<div class="explain"><b>Explication.</b> <code>dropDuplicates()</code> retire les copies. <code>partitionBy("date")</code> crée un dossier par jour :
+<code>data/processed/flows/date=2018-02-14/</code>, <code>date=2018-02-15/</code>… Plus tard, pour rejouer un seul jour, on ne lit qu'un seul dossier.</div>
+
+<h2>Ce qui a été retiré</h2>
+<table>
+  <tr><th>Problème trouvé</th><th>Nombre</th></tr>
+  <tr><td>Titres recopiés au milieu des fichiers</td><td>59</td></tr>
+  <tr><td>Lignes avec des valeurs vides ou impossibles</td><td>95 760</td></tr>
+  <tr><td>Lignes en double</td><td>409 295</td></tr>
+  <tr><td>Colonnes qui ont toujours la même valeur (donc inutiles)</td><td>8</td></tr>
+  <tr><td>Lignes datées de 1970 (date fausse)</td><td>14</td></tr>
+</table>
+<p><b>Résultat :</b> 16 233 002 lignes → 15 727 874 connexions propres, en 16 minutes 27 secondes.</p>
+
+<pre class="cmd">docker compose exec spark-master spark-submit --master spark://spark-master:7077 --driver-memory 1g --executor-memory 2500m spark/batch/clean_and_stats.py --input data/raw --output data/processed/flows --reports reports</pre>
+
+<figure>
+  <img class="small" src="../reports/volume_par_jour.png" alt="Volume par jour">
+  <figcaption><b>Capture — nombre de connexions par jour</b> (fichier <code>reports/volume_par_jour.png</code>).
+  Le 20 février est beaucoup plus gros que les autres : 7,9 millions de connexions à lui seul.</figcaption>
+</figure>
+<figure>
+  <img class="small" src="../reports/top_ports.png" alt="Ports les plus visés">
+  <figcaption><b>Capture — les ports les plus utilisés</b> (fichier <code>reports/top_ports.png</code>). Un port est le numéro d'un service :
+  80 et 443 pour les sites web, 53 pour les noms de domaine, 3389 pour le bureau à distance.</figcaption>
+</figure>
+
+<!-- ============================================================ 7 -->
+<h1>7. Étape 2 — Rejouer le trafic</h1>
+<p><span class="step">2</span><b>Fichier :</b> <code>producer/producer.py</code> — <b>Outils :</b> Python et Kafka.</p>
+
+<div class="simple">On n'a pas un vrai réseau à surveiller. Alors on fait semblant : un programme relit les connexions enregistrées
+et les envoie une par une, à la vitesse choisie, comme si elles arrivaient en direct.</div>
+
+<h2>Ce que fait le producteur</h2>
+<ol>
+  <li>Il lit le Parquet d'un jour, par tranches de 15 minutes pour ne pas remplir la mémoire.</li>
+  <li>Il trie les connexions par heure.</li>
+  <li>Il transforme chaque connexion en petit texte (format JSON).</li>
+  <li>Il lui ajoute l'heure d'envoi, appelée <code>event_time</code>.</li>
+  <li>Il l'envoie dans Kafka, dans la file nommée <code>network-flows</code>.</li>
+</ol>
+
+<span class="file">producer/producer.py — la boucle d'envoi</span>
+<pre>tick = 0.1                                  # on envoie par paquets de 100 ms
+per_tick = max(1, int(args.rate * tick))    # à 1 000/s : 100 connexions par paquet
+
+while True:
+    batch = list(itertools.islice(flows, per_tick))     # prend les 100 connexions suivantes
+    if not batch:
+        break                                           # plus rien à envoyer : fin
+    now = datetime.now(timezone.utc).isoformat()
+    for r in batch:
+        r["event_time"] = now                           # heure du rejeu
+        producer.send(args.topic, key=str(r["dst_port"]).encode(),
+                      value=json.dumps(r).encode("utf-8"))   # envoi dans Kafka
+    sent += len(batch)
+    ahead = start + sent / args.rate - time.time()
+    if ahead > 0:
+        time.sleep(ahead)                               # attend pour respecter le débit</pre>
+<div class="explain"><b>Explication.</b> Toutes les 100 millisecondes, le programme prend 100 connexions, colle l'heure actuelle dessus
+et les envoie. Puis il attend juste ce qu'il faut pour tenir exactement 1 000 connexions par seconde.
+<code>event_time</code> est important : c'est cette heure que Spark utilise pour découper le temps en fenêtres.</div>
+
+<h2>Les options utiles</h2>
+<table>
+  <tr><th>Option</th><th>Effet</th></tr>
+  <tr><td><code>--rate 1000</code></td><td>Nombre de connexions envoyées par seconde</td></tr>
+  <tr><td><code>--date 2018-02-14</code></td><td>Ne rejouer qu'un seul jour</td></tr>
+  <tr><td><code>--start-time 02:00</code></td><td>Commencer à cette heure, par exemple juste avant une attaque</td></tr>
+  <tr><td><code>--limit 60000</code></td><td>S'arrêter après ce nombre de connexions</td></tr>
+  <tr><td><code>--dry-run</code></td><td>Afficher à l'écran au lieu d'envoyer (pour tester sans Kafka)</td></tr>
+</table>
+<pre class="cmd">python producer/producer.py --date 2018-02-14 --start-time 02:00 --limit 60000</pre>
+
+<h2>Kafka : la file d'attente</h2>
+<p>Kafka reçoit les messages et les garde 6 heures. Si Spark s'arrête, les messages attendent. Kafka a deux files (topics) :
+<code>network-flows</code> pour les connexions, et <code>ids-alerts</code> pour les alertes.</p>
+
+<figure>
+  <img src="captures/kafka_liste.png" alt="Kafka UI liste">
+  <figcaption><b>Capture — Kafka UI (http://localhost:8090).</b> La page liste les messages reçus dans la file <code>network-flows</code>.
+  Chaque ligne est une connexion envoyée par le producteur.</figcaption>
+</figure>
+<figure>
+  <img src="captures/kafka_message.png" alt="Kafka UI message">
+  <figcaption><b>Capture — un message ouvert.</b> On voit le contenu d'une connexion : l'heure d'origine (2018), le port (53),
+  les nombres de paquets, l'étiquette (<code>Benign</code>) et, tout en bas, <code>event_time</code> : l'heure du rejeu (2026).</figcaption>
+</figure>
+
+<!-- ============================================================ 8 -->
+<h1>8. Étape 3 — Détecter en temps réel</h1>
+<p><span class="step">3</span><b>Fichier :</b> <code>spark/streaming/detect.py</code> — <b>Outil :</b> Spark Structured Streaming. C'est le cœur du projet.</p>
+
+<div class="simple">Spark lit les connexions qui arrivent dans Kafka. Il ne juge pas une connexion seule : il regarde tout ce qui s'est passé
+pendant 10 secondes, il compte, et si un compteur dépasse sa limite, il crée une alerte.</div>
+
+<h2>① Lire Kafka en continu</h2>
+<span class="file">spark/streaming/detect.py</span>
+<pre>raw = (spark.readStream.format("kafka")
+       .option("kafka.bootstrap.servers", k["bootstrap_servers"])   # où est Kafka
+       .option("subscribe", k["flows_topic"])                       # quelle file : network-flows
+       .option("maxOffsetsPerTrigger", st["max_offsets_per_trigger"])
+       .load())
+
+flows = (raw.select(F.from_json(F.col("value").cast("string"), schema).alias("f"))   # texte JSON -> colonnes
+            .select("f.*")
+            .withColumn("event_time", F.col("event_time").cast("timestamp"))
+            .withColumn("packets", ... tot_fwd_pkts + tot_bwd_pkts ...)              # total de paquets
+            .withColumn("is_short", (F.col("flow_duration") < short_us).cast("int")) # connexion courte ?
+            .withColumn("is_attack", (F.col("label") != "Benign").cast("int")))      # pour vérifier après</pre>
+<div class="explain"><b>Explication.</b> <code>readStream</code> veut dire « lis sans jamais t'arrêter ». Toutes les 2 secondes, Spark prend les
+nouveaux messages (un « micro-lot »). Il retransforme le texte en colonnes, puis il ajoute des colonnes calculées :
+le total de paquets, et <code>is_short</code> qui vaut 1 si la connexion a duré moins d'une seconde.</div>
+
+<h2>② Découper le temps en fenêtres de 10 secondes</h2>
+<pre>fenêtre 1 : |00s ─────────── 10s|
+fenêtre 2 :        |05s ─────────── 15s|
+fenêtre 3 :               |10s ─────────── 20s|</pre>
+<p>Les fenêtres durent 10 secondes et avancent de 5 secondes. Chaque connexion est donc comptée dans deux fenêtres.
+Comme ça, une attaque qui tombe entre deux fenêtres n'est pas ratée.</p>
+
+<h2>③ Compter : trois calculs en même temps</h2>
+<span class="file">spark/streaming/detect.py</span>
+<pre>sliding = F.window("event_time", "10 seconds", "5 seconds")      # la fenêtre glissante
+
+by_port = (flows.groupBy(sliding, "dst_port")                    # par fenêtre ET par port
+                .agg(F.count(F.lit(1)).alias("flows"),           # nombre de connexions
+                     F.sum("packets").alias("packets"),          # nombre de paquets
+                     F.sum("is_short").alias("short_flows"),     # nombre de connexions courtes
+                     F.sum("is_suspect").alias("suspect_flows")))# nombre de connexions suspectes (ML)
+
+by_source = (flows.groupBy(sliding, "src_ip")                    # par fenêtre ET par machine source
+                  .agg(F.approx_count_distinct("dst_port").alias("distinct_ports")))
+
+per_second = (flows.groupBy(F.window("event_time", "1 second")) # chaque seconde
+                   .agg(F.count(F.lit(1)).alias("flows"), ...))</pre>
+<table>
+  <tr><th>Calcul</th><th>Regroupé par</th><th>Sert à détecter</th></tr>
+  <tr><td><code>by_port</code></td><td>fenêtre + port visé</td><td>DDoS/DoS, force brute, et l'alerte du modèle ML</td></tr>
+  <tr><td><code>by_source</code></td><td>fenêtre + machine qui envoie</td><td>scan de ports</td></tr>
+  <tr><td><code>per_second</code></td><td>chaque seconde</td><td>rien : c'est pour la courbe du tableau de bord</td></tr>
+</table>
+
+<h2>④ Appliquer les règles</h2>
+<span class="file">spark/streaming/detect.py — dans process_ports()</span>
+<pre>if row["dst_port"] in bf_ports and row["short_flows"] >= thr["short"]:
+    alert = make_alert(cfg, "brute_force", ...)        # trop de connexions courtes vers FTP ou SSH
+elif row["packets_per_sec"] >= thr["pps"]:
+    alert = make_alert(cfg, "ddos_dos", ...)           # trop de paquets par seconde
+elif row["flows"] >= thr["conn"]:
+    alert = make_alert(cfg, "ddos_dos", ...)           # trop de connexions
+elif ml_on and row["suspect_flows"] >= thr["suspect"] and row["suspect_flows"] >= ml_ratio * row["flows"]:
+    alert = make_alert(cfg, "ml_model", ...)           # le modèle ML voit beaucoup de connexions suspectes</pre>
+<div class="explain"><b>Explication.</b> Pour chaque port et chaque fenêtre, Spark pose quatre questions dans l'ordre.
+Dès qu'une réponse est « oui », il crée l'alerte et s'arrête. Le modèle ML passe en dernier : il ne parle que si aucune règle n'a déjà sonné.</div>
+
+<table>
+  <tr><th>Alerte</th><th>Se déclenche si, en 10 secondes…</th><th>Limite</th><th>Gravité</th></tr>
+  <tr><td><b>BruteForce</b></td><td>connexions courtes vers le port 21 (FTP) ou 22 (SSH)</td><td>≥ 100</td><td>élevée</td></tr>
+  <tr><td><b>DDoS/DoS</b></td><td>connexions vers un même port</td><td>≥ 5 000</td><td>critique</td></tr>
+  <tr><td><b>DDoS/DoS</b></td><td>paquets par seconde vers un même port</td><td>≥ 50 000</td><td>critique</td></tr>
+  <tr><td><b>PortScan</b></td><td>ports différents visés par une même machine</td><td>≥ 200</td><td>élevée</td></tr>
+  <tr><td><b>ML-Suspect</b></td><td>connexions jugées suspectes par le modèle vers un même port</td><td>≥ 30 et ≥ 20 % du port</td><td>moyenne</td></tr>
+</table>
+
+<h2>Comment les limites ont été choisies</h2>
+<p>On a mesuré le trafic normal de l'historique, puis on a placé la limite entre « normal » et « attaque ».</p>
+<table>
+  <tr><th>Compteur</th><th>Maximum en trafic normal</th><th>Pendant une attaque</th><th>Limite choisie</th></tr>
+  <tr><td>Connexions courtes vers 21 ou 22</td><td>22</td><td>1 700 à 6 300</td><td><b>100</b></td></tr>
+  <tr><td>Connexions vers un même port</td><td>4 522</td><td>6 900 à 10 000</td><td><b>5 000</b></td></tr>
+  <tr><td>Paquets par seconde vers un port</td><td>36 000</td><td>jusqu'à 14 millions</td><td><b>50 000</b></td></tr>
+  <tr><td>Ports différents par machine</td><td>189</td><td>—</td><td><b>200</b></td></tr>
+</table>
+
+<h2>Le fichier de réglages</h2>
+<span class="file">config/detection_rules.yaml (extrait)</span>
+<pre>window:
+  duration: "10 seconds"     # taille de la fenêtre
+  slide: "5 seconds"         # elle avance de 5 secondes
+
+rules:
+  ddos_dos:
+    enabled: true
+    max_packets_per_second: 50000
+    max_connections_per_window: 5000
+    severity: critical
+  brute_force:
+    target_ports: [21, 22]   # FTP, SSH
+    short_flow_duration_us: 1000000        # « courte » = moins d'une seconde
+    max_short_connections_per_window: 100
+  port_scan:
+    max_distinct_ports: 200
+  ml_model:
+    enabled: true
+    model_path: "/opt/project/models/rf_flows"
+    min_probability: 0.9     # connexion « suspecte » si le modèle est sûr à 90 %
+    min_suspect_flows: 30
+    min_suspect_ratio: 0.2</pre>
+<div class="explain"><b>Explication.</b> Tous les chiffres réglables sont ici. Pour changer une limite, on modifie ce fichier et on relance la détection.
+On ne touche pas au code. C'est une exigence du cahier des charges (« paramétrage »).</div>
+
+<h2>La fiabilité : ne rien perdre, ne rien compter deux fois</h2>
+<ol>
+  <li><b>Kafka garde les messages</b> 6 heures. Si Spark est arrêté, les connexions attendent.</li>
+  <li><b>Les checkpoints</b> : Spark note régulièrement où il en est. S'il plante, il reprend au même endroit.</li>
+  <li><b>Un identifiant fixe par alerte</b>, par exemple <code>brute_force|22|2026-12-01T20:38:45Z</code>. Si un calcul est refait,
+      le résultat remplace l'ancien au lieu de créer un doublon.</li>
+</ol>
+
+<pre class="cmd">docker compose exec spark-master spark-submit --master spark://spark-master:7077 --executor-memory 1g --total-executor-cores 2 spark/streaming/detect.py --reset</pre>
+
+<figure>
+  <img class="small" src="captures/console_spark.png" alt="Console Spark">
+  <figcaption><b>Capture — la fenêtre de la détection pendant un rejeu.</b> <code>[trafic] … 900 flux/s, latence 1.0 s</code> : Spark traite 900 connexions
+  par seconde avec une seconde de retard. <code>[ports] batch 41 : 3 lignes, 2 alerte(s)</code> : dans ce micro-lot, deux alertes ont été créées.</figcaption>
+</figure>
+
+<!-- ============================================================ 9 -->
+<h1>9. Étape 4 — Garder les résultats</h1>
+<p><span class="step">4</span><b>Fichiers :</b> <code>spark/streaming/detect.py</code> (classe <code>Sink</code>) et <code>config/cassandra/schema.cql</code>.</p>
+
+<div class="simple">À chaque micro-lot, le même programme envoie ses résultats à quatre endroits. Si Cassandra ou Redis est arrêté,
+la détection continue quand même.</div>
+
+<table>
+  <tr><th>Destination</th><th>Ce qu'on y écrit</th><th>Comment le voir</th></tr>
+  <tr><td><b>Elasticsearch</b></td><td>3 « index » : <code>ids-traffic</code> (trafic par seconde), <code>ids-ports</code> (compteurs par fenêtre et par port), <code>ids-alerts</code> (alertes)</td><td>Kibana</td></tr>
+  <tr><td><b>Cassandra</b></td><td>4 tables : <code>traffic_by_window</code>, <code>alerts_by_type</code>, <code>alerts_by_port</code>, <code>daily_stats</code></td><td><code>cqlsh</code></td></tr>
+  <tr><td><b>Redis</b></td><td>Les 100 dernières alertes, les compteurs par type, la dernière seconde de trafic, les limites actives</td><td><code>redis-cli</code></td></tr>
+  <tr><td><b>Kafka</b></td><td>Chaque nouvelle alerte, dans la file <code>ids-alerts</code></td><td>Kafka UI</td></tr>
+</table>
+
+<h2>Elasticsearch</h2>
+<span class="file">spark/streaming/detect.py — envoi vers Elasticsearch</span>
+<pre>actions = ({"_index": self.es_cfg[index_key], "_id": d[id_field], "_source": d} for d in docs)
+self.helpers.bulk(self.es, actions, chunk_size=1000)</pre>
+<div class="explain"><b>Explication.</b> Chaque résultat devient un « document ». <code>_id</code> est son identifiant fixe : si on renvoie le même document,
+il remplace l'ancien. <code>bulk</code> envoie les documents par paquets de 1 000 pour aller vite.</div>
+
+<h2>Cassandra</h2>
+<span class="file">config/cassandra/schema.cql (extrait)</span>
+<pre>CREATE TABLE IF NOT EXISTS ids.alerts_by_type (
+  alert_type   text,
+  day          date,
+  alert_time   timestamp,
+  alert_id     text,
+  dst_port     int,
+  severity     text,
+  metric_value double,
+  threshold    double,
+  ...
+  PRIMARY KEY ((alert_type, day), alert_time, alert_id)
+) WITH CLUSTERING ORDER BY (alert_time DESC, alert_id ASC);</pre>
+<div class="explain"><b>Explication.</b> Dans Cassandra, on crée <b>une table par question</b>. Celle-ci répond à « quelles alertes de tel type, tel jour ? ».
+<code>(alert_type, day)</code> est la clé de rangement : toutes les alertes d'un même type et d'un même jour sont rangées ensemble.
+Les mêmes alertes sont aussi écrites dans <code>alerts_by_port</code>, rangées par port. Cette copie volontaire s'appelle la <b>dénormalisation</b>.</div>
+<pre class="cmd">docker compose exec cassandra cqlsh -f /schema/schema.cql        # crée les tables (une seule fois)
+docker compose exec cassandra cqlsh -e "SELECT alert_time, dst_port, severity FROM ids.alerts_by_type WHERE alert_type='BruteForce' AND day=toDate(now()) LIMIT 5"</pre>
+
+<h2>Redis</h2>
+<span class="file">spark/streaming/detect.py — anti-doublons dans Redis</span>
+<pre>pipe.set(f"{c['dedup_prefix']}{a['alert_id']}", 1, nx=True, ex=c["dedup_ttl_seconds"])
+...
+if new:
+    pipe.lpush(c["latest_alerts_key"], json.dumps(a))       # ajoute en tête de la liste
+    pipe.hincrby(c["counters_key"], a["alert_type"], 1)     # compteur du type + 1</pre>
+<div class="explain"><b>Explication.</b> <code>nx=True</code> veut dire « écris seulement si ça n'existe pas déjà ». Si l'alerte est déjà connue, Redis refuse,
+et on ne la compte pas une deuxième fois. Sinon, on l'ajoute à la liste des dernières alertes et on augmente le compteur.</div>
+<pre class="cmd">docker compose exec redis redis-cli HGETALL ids:counters:alerts     # nombre d'alertes par type
+docker compose exec redis redis-cli LRANGE ids:alerts:latest 0 0    # la dernière alerte</pre>
+
+<!-- ============================================================ 10 -->
+<h1>10. Étape 5 — Voir à l'écran</h1>
+<p><span class="step">5</span><b>Fichier :</b> <code>kibana/build_dashboard.py</code> — <b>Outil :</b> Kibana.</p>
+
+<div class="simple">Kibana lit Elasticsearch et dessine des graphiques qui se mettent à jour toutes les 5 secondes.
+Un script crée les tableaux de bord automatiquement : pas besoin de cliquer.</div>
+
+<pre class="cmd">python kibana/build_dashboard.py</pre>
+<p>Le script crée deux tableaux de bord :</p>
+<ul>
+  <li><b>IDS - Supervision en temps réel</b> : http://localhost:5601/app/dashboards#/view/ids-dashboard</li>
+  <li><b>IDS - Modèle de Machine Learning</b> : http://localhost:5601/app/dashboards#/view/ids-ml-dashboard (chapitre 11)</li>
+</ul>
+
+<figure>
+  <img src="captures/dashboard_principal.png" alt="Tableau de bord principal">
+  <figcaption><b>Capture — le tableau de bord principal.</b> En haut, trois compteurs : connexions analysées, alertes, temps de réaction moyen.
+  Au milieu, la courbe du trafic par seconde. En dessous : les alertes par type (camembert), les alertes dans le temps (barres),
+  les ports les plus visés, et le tableau des dernières alertes.</figcaption>
+</figure>
+
+<div class="warn"><b>Si les graphiques sont vides :</b> en haut à droite, Kibana n'affiche que les 15 dernières minutes.
+Choisir « Last 1 hour » ou plus pour voir un rejeu plus ancien.</div>
+
+<span class="file">kibana/build_dashboard.py — un graphique décrit en Python</span>
+<pre>lens("ids-traffic-line", "Trafic par seconde", "ids-traffic", "lnsXY",
+     {"t": col_date(),                                                  # axe horizontal : le temps
+      "f": col_metric("average", "flows", "Flux / seconde"),            # courbe 1
+      "a": col_metric("average", "attack_flows", "dont flux d'attaque (vérité terrain)")},   # courbe 2
+     xy("line", "t", ["f", "a"]))</pre>
+<div class="explain"><b>Explication.</b> Chaque graphique est décrit par quelques lignes : son titre, l'index Elasticsearch qu'il lit,
+ce qu'on met sur l'axe du temps et quelles courbes on trace. Le script écrit tout ça dans <code>kibana/dashboard.ndjson</code> et l'envoie à Kibana.</div>
+
+<!-- ============================================================ 11 -->
+<h1>11. Étape 6 — Le modèle de Machine Learning</h1>
+<p><span class="step">6</span><b>Fichiers :</b> <code>spark/batch/train_model.py</code> (apprendre) et <code>spark/streaming/detect.py</code> (utiliser).</p>
+
+<h2>Pourquoi un modèle en plus des règles</h2>
+<p>Les règles comptent. Une attaque lente comme Slowloris ouvre peu de connexions : elle reste sous toutes les limites, et les règles ne la voient pas.
+Avant le modèle, Slowloris était détecté à 0 %.</p>
+
+<div class="simple">Le modèle regarde chaque connexion une par une et donne une note entre 0 et 1 : la probabilité que ce soit une attaque.
+Il a appris à le faire en regardant des millions d'exemples déjà étiquetés.</div>
+
+<h2>C'est quoi une « forêt aléatoire »</h2>
+<p>Un <b>arbre de décision</b> est une suite de questions simples : « la connexion a-t-elle duré plus de 5 secondes ? », « a-t-elle envoyé moins de 3 paquets ? »…
+Au bout des questions, l'arbre répond « normal » ou « attaque ». Une <b>forêt aléatoire</b> (Random Forest), c'est 30 arbres différents qui votent.
+On prend l'avis de la majorité : c'est plus fiable qu'un seul arbre.</p>
+
+<h2>Ce que le modèle regarde</h2>
+<p>Il lit 29 colonnes de chaque connexion : durée, nombre et taille des paquets, temps entre les paquets, drapeaux TCP…</p>
+<div class="warn"><b>Il ne regarde ni le port ni les adresses IP.</b> Sinon il apprendrait par cœur « tel port = attaque » ou « telle machine = attaquant »,
+et il ne marcherait plus sur un autre réseau.</div>
+
+<h2>L'apprentissage, en 5 étapes</h2>
+<table>
+  <tr><th>Étape</th><th>Ce qui est fait</th><th>Pourquoi</th></tr>
+  <tr><td>1. Lire</td><td>Les 15,7 millions de connexions propres</td><td>—</td></tr>
+  <tr><td>2. Couper en deux</td><td>70 % pour apprendre, 30 % pour tester. La coupe se fait par blocs d'une minute.</td><td>Le modèle est noté sur des connexions qu'il n'a jamais vues</td></tr>
+  <tr><td>3. Rééquilibrer</td><td>On garde au plus 600 000 connexions normales et 100 000 par type d'attaque</td><td>Sinon le modèle ne verrait presque que du trafic normal</td></tr>
+  <tr><td>4. Entraîner</td><td>30 arbres, profondeur 10</td><td>Durée : 93 secondes</td></tr>
+  <tr><td>5. Tester</td><td>Sur les 4,7 millions de connexions de test</td><td>Pour savoir ce qu'il vaut vraiment</td></tr>
+</table>
+
+<span class="file">spark/batch/train_model.py — couper, rééquilibrer, entraîner</span>
+<pre>minute = F.date_trunc("minute", F.col("timestamp"))
+data = (spark.read.parquet(args.input)
+        .select("timestamp", "label", *[clean(c) for c in features])
+        .withColumn("target", (F.col("label") != "Benign").cast("double"))   # 0 = normal, 1 = attaque
+        .withColumn("is_test", (F.abs(F.hash(minute)) % 10 >= 7)))           # 3 minutes sur 10 pour le test
+train, test = data.filter(~F.col("is_test")), data.filter(F.col("is_test"))
+
+sample = train.sampleBy("label", fractions, seed=42)                         # rééquilibrage
+
+pipeline = Pipeline(stages=[
+    VectorAssembler(inputCols=features, outputCol="features"),               # regroupe les 29 colonnes
+    RandomForestClassifier(labelCol="target", featuresCol="features",
+                           numTrees=30, maxDepth=10, subsamplingRate=0.7, seed=42),
+])
+model = pipeline.fit(sample)                                                 # l'apprentissage
+model.write().overwrite().save(model_path)                                   # sauvegarde sur le disque</pre>
+<div class="explain"><b>Explication.</b> <code>target</code> est la réponse que le modèle doit apprendre : 0 ou 1. <code>is_test</code> met de côté 3 minutes sur 10.
+<code>pipeline.fit(sample)</code> est la ligne où l'apprentissage se fait. La dernière ligne enregistre le modèle dans <code>models/rf_flows/</code>
+pour que la détection puisse le relire.</div>
+
+<pre class="cmd">docker compose exec spark-master spark-submit --master spark://spark-master:7077 --driver-memory 1g --executor-memory 2500m spark/batch/train_model.py</pre>
+
+<h2>Les résultats sur les connexions de test</h2>
+<p>Une connexion est déclarée « suspecte » quand la note du modèle atteint 0,9.</p>
+<table>
+  <tr><th>Mesure</th><th>Valeur</th><th>Ce que ça veut dire</th></tr>
+  <tr><td>Rappel</td><td><b>91,2 %</b></td><td>Sur 100 connexions d'attaque, le modèle en trouve 91</td></tr>
+  <tr><td>Précision</td><td><b>99,3 %</b></td><td>Sur 100 connexions déclarées suspectes, 99 sont de vraies attaques</td></tr>
+  <tr><td>Fausses alertes</td><td><b>0,13 %</b></td><td>Sur 1 000 connexions normales, environ 1 est accusée à tort</td></tr>
+</table>
+
+<table>
+  <tr><th>Attaque</th><th>Connexions de test</th><th>Trouvées par le modèle</th></tr>
+  <tr><td>FTP-BruteForce, DoS SlowHTTPTest, DDoS LOIC-UDP</td><td>20 075</td><td>100 %</td></tr>
+  <tr><td>DoS Hulk, DoS GoldenEye, SSH-Bruteforce</td><td>177 678</td><td>99,9 %</td></tr>
+  <tr><td>DDoS HOIC</td><td>282 547</td><td>99,7 %</td></tr>
+  <tr><td>Bot</td><td>87 082</td><td>99,1 %</td></tr>
+  <tr><td>DDoS LOIC-HTTP</td><td>147 320</td><td>93,8 %</td></tr>
+  <tr><td><b>DoS Slowloris</b></td><td>1 981</td><td><b>82,0 %</b></td></tr>
+  <tr><td>Attaques web (force brute, XSS, injection SQL)</td><td>268</td><td>moins de 5 %</td></tr>
+  <tr><td>Infiltration</td><td>56 794</td><td>1,0 %</td></tr>
+</table>
+<div class="warn"><b>Limite à connaître :</b> le modèle ne trouve presque pas l'infiltration ni les attaques web.
+Sur ce jeu de données, ces connexions ressemblent trop au trafic normal.</div>
+
+<figure>
+  <img class="small" src="../reports/ml_importance_colonnes.png" alt="Importance des colonnes">
+  <figcaption><b>Capture — les colonnes les plus utiles au modèle</b> (fichier <code>reports/ml_importance_colonnes.png</code>).
+  Plus la barre est longue, plus les arbres se servent de cette colonne pour décider. Les trois premières concernent la taille
+  de la « fenêtre TCP » et la taille minimale des segments : des réglages techniques qui diffèrent entre les outils d'attaque et les logiciels normaux.</figcaption>
+</figure>
+
+<h2>Utiliser le modèle en temps réel</h2>
+<span class="file">spark/streaming/detect.py — charger le modèle et noter chaque connexion</span>
+<pre>model = PipelineModel.load(ml["model_path"])                 # relit le modèle sauvegardé
+
+def add_suspect_flag(flows, model, cfg):
+    for c in ml["features"]:
+        flows = flows.withColumn(c, clean_feature(c))        # même nettoyage qu'à l'apprentissage
+    return (model.transform(flows)                           # le modèle note chaque connexion
+            .withColumn("is_suspect",
+                        (vector_to_array(F.col("probability"))[1] >= ml["min_probability"]).cast("int")))</pre>
+<div class="explain"><b>Explication.</b> Au démarrage, la détection relit le modèle. Ensuite, pour chaque connexion qui arrive, <code>model.transform</code>
+calcule la note. Si la note atteint 0,9, la colonne <code>is_suspect</code> vaut 1. Puis Spark compte les connexions suspectes par fenêtre et par port
+(chapitre 8, partie ③) et crée une alerte <code>ML-Suspect</code> s'il y en a au moins 30 et qu'elles font au moins 20 % du trafic de ce port.</div>
+<p>Si le dossier <code>models/rf_flows/</code> n'existe pas, ou avec l'option <code>--no-ml</code>, la détection tourne avec les règles seules, comme avant.</p>
+
+<h2>Le test en direct sur Slowloris</h2>
+<p>On a rejoué l'attaque Slowloris du 15 février (80 000 connexions, à 1 000 par seconde).</p>
+<table>
+  <tr><th></th><th>Règles seules</th><th>Règles + modèle ML</th></tr>
+  <tr><td>Périodes attaquées détectées</td><td>1 sur 16</td><td><b>15 sur 16</b></td></tr>
+  <tr><td>Fausses alertes</td><td>0</td><td>0</td></tr>
+  <tr><td>Trafic normal seul (100 000 connexions)</td><td>0 alerte</td><td>0 alerte</td></tr>
+</table>
+<div class="warn"><b>À dire honnêtement :</b> ce rejeu contient des connexions que le modèle a vues pendant l'apprentissage.
+Le chiffre sûr pour le modèle seul est celui du test : 82 % pour Slowloris.</div>
+
+<figure>
+  <img src="captures/dashboard_ml.png" alt="Tableau de bord ML">
+  <figcaption><b>Capture — le tableau de bord du modèle pendant le rejeu de Slowloris.</b>
+  En haut : 4 610 connexions jugées suspectes par le modèle, pour 5 352 vraies connexions d'attaque, et 12 alertes.
+  La courbe du milieu est la plus parlante : la ligne verte (ce que voit le modèle) reste à zéro pendant le trafic normal,
+  puis monte en même temps que la ligne bleue (les vraies attaques). En bas à gauche : le port 80 (site web) est la cible.</figcaption>
+</figure>
+
+<!-- ============================================================ 12 -->
+<h1>12. Étape 7 — Vérifier que ça marche</h1>
+<p><span class="step">7</span><b>Dossier :</b> <code>evaluation/</code> — les résultats sont dans <code>reports/</code>.</p>
+
+<h2>Les quatre cas possibles</h2>
+<table>
+  <tr><th>Situation</th><th>Attaque réelle ?</th><th>Alerte ?</th><th>Nom</th></tr>
+  <tr><td>L'alarme sonne et c'est une attaque</td><td>oui</td><td>oui</td><td><b>vrai positif</b></td></tr>
+  <tr><td>L'alarme sonne pour rien</td><td>non</td><td>oui</td><td><b>faux positif</b> (fausse alerte)</td></tr>
+  <tr><td>Une attaque passe sans alarme</td><td>oui</td><td>non</td><td><b>faux négatif</b> (attaque manquée)</td></tr>
+  <tr><td>Rien à signaler, pas d'alarme</td><td>non</td><td>non</td><td><b>vrai négatif</b></td></tr>
+</table>
+<ul>
+  <li><b>Taux de détection</b> (ou rappel) = attaques trouvées ÷ toutes les attaques.</li>
+  <li><b>Précision</b> = alertes justes ÷ toutes les alertes.</li>
+</ul>
+
+<h2>Les scripts</h2>
+<table>
+  <tr><th>Script</th><th>Ce qu'il fait</th><th>Fichier de résultat</th></tr>
+  <tr><td><code>run_campaign.py</code></td><td>Rejoue 8 journées à la suite (environ 2 heures)</td><td><code>reports/runs.json</code></td></tr>
+  <tr><td><code>evaluate.py</code></td><td>Compare les alertes aux étiquettes, et compare « règles seules » à « règles + ML »</td><td><code>reports/evaluation.json</code></td></tr>
+  <tr><td><code>perf.py</code></td><td>Mesure le débit et le temps de réaction</td><td><code>reports/performance.json</code></td></tr>
+  <tr><td><code>fault_test.py</code></td><td>Coupe Spark, le relance, compte les connexions</td><td><code>reports/tolerance_pannes.json</code></td></tr>
+</table>
+
+<span class="file">evaluation/evaluate.py — compter les quatre cas</span>
+<pre>tp = sum(1 for w in windows.values() if w["attack"] and w["alert"])          # vrais positifs
+fp = sum(1 for w in windows.values() if not w["attack"] and w["alert"])      # fausses alertes
+fn = sum(1 for w in windows.values() if w["attack"] and not w["alert"])      # attaques manquées
+tn = sum(1 for w in windows.values() if not w["attack"] and not w["alert"])  # vrais négatifs
+precision, recall = ratio(tp, tp + fp), ratio(tp, tp + fn)</pre>
+<div class="explain"><b>Explication.</b> Pour chaque fenêtre de temps, le script regarde deux choses : y avait-il une attaque (d'après les étiquettes) ?
+y a-t-il eu une alerte ? Il range chaque fenêtre dans un des quatre cas, puis calcule la précision et le taux de détection.</div>
+
+<h2>Résultats des règles seules (campagne de 8 rejeux, 7,47 millions de connexions)</h2>
+<table>
+  <tr><th>Attaque</th><th>Part des connexions d'attaque détectées</th></tr>
+  <tr><td>Force brute FTP, force brute SSH, DoS SlowHTTPTest, DDoS LOIC-UDP</td><td><b>100 %</b></td></tr>
+  <tr><td>DoS GoldenEye</td><td>83 %</td></tr>
+  <tr><td>DDoS HOIC</td><td>49 %</td></tr>
+  <tr><td>Botnet</td><td>35 %</td></tr>
+  <tr><td>DDoS LOIC-HTTP</td><td>16 %</td></tr>
+  <tr><td>DoS Hulk</td><td>13 %</td></tr>
+  <tr><td>DoS Slowloris, attaques web, infiltration</td><td>0 %</td></tr>
+</table>
+<p>262 alertes, dont 253 justes et 9 fausses : précision de 96,6 %. Temps de réaction : 3,0 secondes en général, 5,6 secondes au pire dans 95 % des cas.</p>
+<div class="warn"><b>Cette campagne complète n'a pas été refaite avec le modèle ML.</b> Avec le modèle, seul le rejeu de Slowloris a été mesuré (chapitre 11).</div>
+
+<h2>Vitesse</h2>
+<table>
+  <tr><th>Débit demandé</th><th>Connexions envoyées</th><th>Connexions comptées</th><th>Perdues</th></tr>
+  <tr><td>1 000 par seconde</td><td>90 000</td><td>90 000</td><td><b>0</b></td></tr>
+  <tr><td>2 000 par seconde</td><td>180 000</td><td>180 000</td><td><b>0</b></td></tr>
+  <tr><td>5 000 par seconde</td><td>450 000</td><td>450 000</td><td><b>0</b></td></tr>
+</table>
+<p>L'objectif était 1 000 par seconde. Le poste tient jusqu'à environ 6 700 par seconde.
+Ces mesures datent d'avant l'ajout du modèle et des colonnes supplémentaires dans les messages : elles n'ont pas été refaites depuis.</p>
+
+<h2>Panne</h2>
+<p>Spark est coupé brutalement après 40 secondes de rejeu, reste arrêté 30 secondes, puis est relancé.</p>
+<table>
+  <tr><th>Mesure</th><th>Valeur</th></tr>
+  <tr><td>Connexions envoyées</td><td>120 000</td></tr>
+  <tr><td>Connexions comptées à la fin</td><td><b>120 000</b></td></tr>
+  <tr><td>Perdues / comptées deux fois</td><td><b>0 / 0</b></td></tr>
+  <tr><td>Temps pour repartir</td><td>23,5 secondes</td></tr>
+</table>
+
+<!-- ============================================================ 13 -->
+<h1>13. Lancer le projet : les commandes dans l'ordre</h1>
+<p>Toutes les commandes se tapent dans PowerShell, dans le dossier du projet :</p>
+<pre class="cmd">cd C:\Users\Poste1-PC\projets\ids-bigdata\ids-bigdata</pre>
+
+<h3><span class="step">1</span>Démarrer Docker Desktop, puis les conteneurs</h3>
+<pre class="cmd">docker compose up -d
+docker compose ps</pre>
+<p>Attendre 1 à 2 minutes. Vérifier : http://localhost:8080 (Spark, 1 worker), http://localhost:8090 (Kafka), http://localhost:5601 (Kibana).</p>
+
+<h3><span class="step">2</span>Créer les tables et les tableaux de bord (la première fois seulement)</h3>
+<pre class="cmd">docker compose exec cassandra cqlsh -f /schema/schema.cql
+python kibana/build_dashboard.py</pre>
+
+<h3><span class="step">3</span>Lancer la détection (fenêtre n° 1, elle reste ouverte)</h3>
+<pre class="cmd">docker compose exec spark-master spark-submit --master spark://spark-master:7077 --executor-memory 1g --total-executor-cores 2 spark/streaming/detect.py --reset</pre>
+<p>Attendre les lignes <code>[ml] modèle chargé</code> et <code>[detect] 3 requêtes démarrées</code>.</p>
+
+<h3><span class="step">4</span>Rejouer une attaque (fenêtre n° 2)</h3>
+<table>
+  <tr><th>Attaque</th><th>Commande</th><th>Alerte attendue</th></tr>
+  <tr><td>Force brute SSH</td><td><code>python producer/producer.py --date 2018-02-14 --start-time 02:00 --limit 60000</code></td><td>BruteForce, port 22</td></tr>
+  <tr><td>DoS Hulk</td><td><code>python producer/producer.py --date 2018-02-16 --start-time 01:44 --limit 40000</code></td><td>DDoS/DoS, port 80</td></tr>
+  <tr><td>DoS Slowloris</td><td><code>python producer/producer.py --date 2018-02-15 --start-time 10:45 --limit 95000</code></td><td>ML-Suspect, port 80</td></tr>
+  <tr><td>Trafic normal</td><td><code>python producer/producer.py --date 2018-02-14 --start-time 05:00 --limit 60000</code></td><td>aucune</td></tr>
+</table>
+
+<h3><span class="step">5</span>Regarder</h3>
+<ul>
+  <li>Tableau de bord général : http://localhost:5601/app/dashboards#/view/ids-dashboard</li>
+  <li>Tableau de bord du modèle : http://localhost:5601/app/dashboards#/view/ids-ml-dashboard</li>
+</ul>
+
+<h3><span class="step">6</span>Arrêter</h3>
+<p>Ctrl+C dans la fenêtre n° 1, puis :</p>
+<pre class="cmd">docker compose down</pre>
+
+<h2>En cas de problème</h2>
+<table>
+  <tr><th>Ce qu'on voit</th><th>Quoi faire</th></tr>
+  <tr><td><code>port is already allocated</code></td><td>Un autre projet Docker utilise le port : l'arrêter (<code>docker ps</code> pour le trouver).</td></tr>
+  <tr><td><code>NoBrokersAvailable</code></td><td>Kafka met environ 20 secondes à démarrer : attendre et relancer.</td></tr>
+  <tr><td><code>[cassandra] indisponible</code></td><td>Démarrer Cassandra et créer les tables. Sinon la détection marche quand même.</td></tr>
+  <tr><td><code>[ml] modèle indisponible</code></td><td>Le dossier <code>models/rf_flows/</code> manque : relancer l'entraînement (chapitre 11).</td></tr>
+  <tr><td>Rien dans Kibana</td><td>Élargir la période en haut à droite.</td></tr>
+  <tr><td>Spark très lent</td><td>Manque de mémoire : arrêter les autres projets Docker.</td></tr>
+</table>
+
+<!-- ============================================================ 14 -->
+<h1>14. Limites, et quoi dire à la soutenance</h1>
+
+<h2>Le projet en 5 phrases</h2>
+<ol>
+  <li>« Le problème : trouver une cyberattaque au milieu de millions de connexions, en quelques secondes. »</li>
+  <li>« La solution : une chaîne Big Data. Kafka reçoit, Spark calcule, trois bases NoSQL gardent les résultats, Kibana affiche. »</li>
+  <li>« La détection : des règles à seuils sur des fenêtres de 10 secondes, complétées par un modèle de Machine Learning pour les attaques lentes. »</li>
+  <li>« Les résultats : les attaques massives sont détectées en 3 secondes avec 9 fausses alertes sur 262, et aucune connexion n'est perdue, même après une panne. »</li>
+  <li>« Le modèle ajoute la détection de Slowloris, que les règles ne voyaient pas du tout. »</li>
+</ol>
+
+<h2>Les limites à dire soi-même</h2>
+<ul>
+  <li>Le trafic est <b>rejoué</b> à partir d'un enregistrement. Ce n'est pas une capture en direct.</li>
+  <li>Tout tourne sur <b>un seul ordinateur</b>. On montre que l'architecture fonctionne, pas sa puissance maximale.</li>
+  <li>Le modèle ne détecte presque pas <b>l'infiltration</b> ni les <b>attaques web</b>.</li>
+  <li>Le modèle a appris et a été testé sur le <b>même jeu de données</b>. Sur un autre réseau, il faudrait le réentraîner.</li>
+  <li>Le jeu de données contient des <b>erreurs d'étiquetage</b> connues : le « corrigé » n'est pas parfait.</li>
+  <li>Le jeu de données ne contient <b>aucun scan de ports</b> : cette règle est testée avec du trafic fabriqué.</li>
+</ul>
+
+<h2>Questions probables</h2>
+<table>
+  <tr><th>Question</th><th>Réponse courte</th></tr>
+  <tr><td>Pourquoi Kafka ?</td><td>Il garde les messages. Si Spark tombe, rien n'est perdu : 120 000 connexions sur 120 000 après une panne.</td></tr>
+  <tr><td>Pourquoi Spark ?</td><td>Un seul outil pour l'historique, le temps réel et le Machine Learning.</td></tr>
+  <tr><td>Pourquoi Parquet ?</td><td>3,4 fois plus petit que le CSV, et on ne lit que les colonnes utiles.</td></tr>
+  <tr><td>Pourquoi trois bases ?</td><td>Cassandra pour l'historique, Redis pour l'instant présent, Elasticsearch pour chercher et pour Kibana.</td></tr>
+  <tr><td>Comment les seuils ont-ils été choisis ?</td><td>En mesurant le maximum du trafic normal, et en plaçant la limite au-dessus, mais sous le niveau des attaques.</td></tr>
+  <tr><td>C'est quoi une fenêtre glissante ?</td><td>10 secondes analysées d'un bloc, qui avancent de 5 secondes. Une attaque entre deux fenêtres n'est pas ratée.</td></tr>
+  <tr><td>Quel modèle de Machine Learning ?</td><td>Une forêt aléatoire de 30 arbres (Spark MLlib), 29 colonnes, sans le port ni les adresses.</td></tr>
+  <tr><td>Pourquoi une forêt aléatoire ?</td><td>Rapide à entraîner (93 secondes), fonctionne bien sur des tableaux de chiffres, et on peut voir quelles colonnes comptent.</td></tr>
+  <tr><td>Comment savez-vous que le modèle ne triche pas ?</td><td>Il est testé sur 30 % des connexions, jamais vues, coupées par blocs d'une minute. Et il ne voit ni le port ni l'adresse.</td></tr>
+  <tr><td>Le modèle remplace-t-il les règles ?</td><td>Non. Il les complète : il ne donne une alerte que si aucune règle n'a déjà sonné.</td></tr>
+  <tr><td>Utilisez-vous les étiquettes pour détecter ?</td><td>Les règles : jamais. Le modèle : seulement pour apprendre, puis il est testé sur d'autres connexions.</td></tr>
+  <tr><td>Est-ce vraiment du temps réel ?</td><td>Presque : Spark traite un paquet toutes les 2 secondes, et l'alerte arrive en 3 secondes environ.</td></tr>
+</table>
+
+<!-- ============================================================ 15 -->
+<h1>15. Petit dictionnaire</h1>
+<table>
+  <tr><th>Mot</th><th>Explication simple</th></tr>
+  <tr><td><b>Flux</b></td><td>Une connexion entre deux machines, résumée en une ligne.</td></tr>
+  <tr><td><b>Paquet</b></td><td>Un petit morceau de données qui circule sur le réseau. Une connexion en contient plusieurs.</td></tr>
+  <tr><td><b>Port</b></td><td>Le numéro d'un service : 22 = SSH, 21 = FTP, 80 = site web.</td></tr>
+  <tr><td><b>IDS</b></td><td>Système de détection d'intrusions.</td></tr>
+  <tr><td><b>Batch</b></td><td>Traiter d'un coup des données déjà enregistrées.</td></tr>
+  <tr><td><b>Streaming</b></td><td>Traiter les données au fur et à mesure qu'elles arrivent.</td></tr>
+  <tr><td><b>Topic</b></td><td>Une file d'attente nommée dans Kafka.</td></tr>
+  <tr><td><b>Micro-lot</b></td><td>Le petit paquet de données que Spark traite toutes les 2 secondes.</td></tr>
+  <tr><td><b>Fenêtre glissante</b></td><td>10 secondes analysées d'un bloc, qui avancent par pas de 5 secondes.</td></tr>
+  <tr><td><b>Seuil</b></td><td>La limite au-delà de laquelle on dit qu'il y a une attaque.</td></tr>
+  <tr><td><b>Checkpoint</b></td><td>Le point de sauvegarde de Spark, pour repartir du bon endroit après une panne.</td></tr>
+  <tr><td><b>Latence</b></td><td>Le temps entre l'arrivée d'une connexion et l'alerte.</td></tr>
+  <tr><td><b>Débit</b></td><td>Le nombre de connexions traitées par seconde.</td></tr>
+  <tr><td><b>NoSQL</b></td><td>Une base de données qui n'est pas faite de tables reliées entre elles.</td></tr>
+  <tr><td><b>Index</b></td><td>L'équivalent d'une table dans Elasticsearch.</td></tr>
+  <tr><td><b>Conteneur</b></td><td>Une « boîte » Docker qui contient un logiciel prêt à fonctionner.</td></tr>
+  <tr><td><b>Étiquette</b></td><td>La vraie réponse fournie avec les données : normal ou attaque.</td></tr>
+  <tr><td><b>Machine Learning</b></td><td>Un programme qui apprend à partir d'exemples au lieu de suivre des règles écrites à la main.</td></tr>
+  <tr><td><b>Modèle</b></td><td>Le résultat de l'apprentissage : ce qu'on enregistre et qu'on réutilise.</td></tr>
+  <tr><td><b>Entraîner</b></td><td>Montrer les exemples au programme pour qu'il apprenne.</td></tr>
+  <tr><td><b>Forêt aléatoire</b></td><td>Beaucoup d'arbres de décision qui votent.</td></tr>
+  <tr><td><b>Rappel</b></td><td>La part des attaques que le système trouve.</td></tr>
+  <tr><td><b>Précision</b></td><td>La part des alertes qui sont justes.</td></tr>
+  <tr><td><b>Faux positif</b></td><td>Une alerte alors qu'il n'y avait pas d'attaque.</td></tr>
+  <tr><td><b>Faux négatif</b></td><td>Une attaque qui n'a déclenché aucune alerte.</td></tr>
+</table>
+
+</body>
+</html>
