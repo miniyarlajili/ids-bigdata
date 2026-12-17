@@ -1,0 +1,109 @@
+{
+  "periode": {
+    "debut": "2026-12-16T19:57:27Z",
+    "fin": "2026-12-16T19:59:10Z"
+  },
+  "par_rejeu": [],
+  "global": {
+    "par_attaque": [
+      {
+        "attaque": "DoS attacks-Slowloris",
+        "fenetres_attaquees": 15,
+        "fenetres_detectees": 14,
+        "flux_attaque": 12096,
+        "flux_attaque_detectes": 11476,
+        "taux_detection_fenetres": 0.9333,
+        "taux_detection_flux": 0.9487,
+        "regles": "ML-Suspect"
+      },
+      {
+        "attaque": "DoS attacks-SlowHTTPTest",
+        "fenetres_attaquees": 1,
+        "fenetres_detectees": 1,
+        "flux_attaque": 4194,
+        "flux_attaque_detectes": 4194,
+        "taux_detection_fenetres": 1.0,
+        "taux_detection_flux": 1.0,
+        "regles": "BruteForce"
+      }
+    ],
+    "par_regle": [
+      {
+        "regle": "BruteForce",
+        "alertes": 1,
+        "justes": 1,
+        "fausses": 0,
+        "precision": 1.0
+      },
+      {
+        "regle": "ML-Suspect",
+        "alertes": 14,
+        "justes": 14,
+        "fausses": 0,
+        "precision": 1.0
+      }
+    ],
+    "fenetres": {
+      "total": 17,
+      "vrais_positifs": 15,
+      "faux_positifs": 0,
+      "faux_negatifs": 1,
+      "vrais_negatifs": 1,
+      "taux_detection": 0.9375,
+      "precision": 1.0,
+      "f1": 0.9677,
+      "taux_fausses_alertes": 0.0
+    },
+    "fausses_alertes": []
+  },
+  "latence_alertes": {
+    "alertes": 15,
+    "moyenne_s": 3.33,
+    "mediane_s": 3.13,
+    "p95_s": 4.99,
+    "p99_s": 4.99,
+    "max_s": 4.99
+  },
+  "apport_du_ml": {
+    "regles_seules": {
+      "vrais_positifs": 1,
+      "faux_positifs": 0,
+      "faux_negatifs": 15,
+      "taux_detection": 0.0625,
+      "precision": 1.0,
+      "f1": 0.1176,
+      "taux_fausses_alertes": 0.0
+    },
+    "regles_et_ml": {
+      "vrais_positifs": 15,
+      "faux_positifs": 0,
+      "faux_negatifs": 1,
+      "taux_detection": 0.9375,
+      "precision": 1.0,
+      "f1": 0.9677,
+      "taux_fausses_alertes": 0.0
+    },
+    "par_attaque_regles_seules": [
+      {
+        "attaque": "DoS attacks-Slowloris",
+        "fenetres_attaquees": 15,
+        "fenetres_detectees": 0,
+        "flux_attaque": 12096,
+        "flux_attaque_detectes": 0,
+        "taux_detection_fenetres": 0.0,
+        "taux_detection_flux": 0.0,
+        "regles": "-"
+      },
+      {
+        "attaque": "DoS attacks-SlowHTTPTest",
+        "fenetres_attaquees": 1,
+        "fenetres_detectees": 1,
+        "flux_attaque": 4194,
+        "flux_attaque_detectes": 4194,
+        "taux_detection_fenetres": 1.0,
+        "taux_detection_flux": 1.0,
+        "regles": "BruteForce"
+      }
+    ]
+  }
+}

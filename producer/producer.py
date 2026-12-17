@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 
 import pyarrow as pa
 import pyarrow.compute as pc
+import pyarrow.dataset as ds
 import pyarrow.parquet as pq
 
 # Colonnes envoyées : celles des règles de détection + l'étiquette (évaluation uniquement)
@@ -31,6 +32,17 @@ SEND_COLS = ["timestamp", "dst_port", "protocol", "flow_duration",
              "flow_byts_s", "flow_pkts_s",
              "syn_flag_cnt", "fin_flag_cnt", "rst_flag_cnt", "ack_flag_cnt",
              "src_ip", "src_port", "dst_ip", "label"]
+
+
+def ml_features(path: str = "config/detection_rules.yaml") -> list[str]:
+    """Colonnes lues par le modèle de Machine Learning (rules.ml_model.features du YAML)."""
+    try:
+        import yaml
+        with open(path, encoding="utf-8") as f:
+            return yaml.safe_load(f)["rules"]["ml_model"]["features"]
+    except Exception as e:
+        print(f"[producer] colonnes du modèle ML non lues ({type(e).__name__}) : le modèle n'aura pas ses données")
+        return []
 
 
 def list_dates(path: str) -> list[str]:
@@ -51,11 +63,14 @@ def iter_flows(path: str, dates: list[str], chunk: int = 5000, start_time: str |
         part = os.path.join(path, f"date={d}")
         schema = pq.read_schema(next(
             os.path.join(part, f) for f in os.listdir(part) if f.endswith(".parquet")))
-        cols = [c for c in SEND_COLS if c in schema.names]
+        wanted = SEND_COLS + [c for c in ml_features() if c not in SEND_COLS]
+        cols = [c for c in wanted if c in schema.names]
         ts_type = schema.field("timestamp").type
 
         # Pass 1 : la colonne des horodatages seule (quelques Mo) donne les bornes de lecture
-        ts = pq.read_table(part, columns=["timestamp"])["timestamp"]
+        ts = ds.dataset(part, format="parquet").scanner(
+            columns=["timestamp"], batch_readahead=1, fragment_readahead=1, use_threads=False
+        ).to_table()["timestamp"]
         lower = upper = None
         if start_time:                                      # sauter le début de la journée
             lower = datetime.strptime(f"{d} {start_time}", "%Y-%m-%d %H:%M")
@@ -72,14 +87,19 @@ def iter_flows(path: str, dates: list[str], chunk: int = 5000, start_time: str |
         print(f"[producer] jour {d} : {len(ts):,} flux de {t_min:%H:%M:%S} à {t_max:%H:%M:%S}")
         del ts
 
-        # Pass 2 : lecture tranche par tranche, chaque tranche triée
+        # Pass 2 : lecture tranche par tranche, chaque tranche triée. Le scanner lit les fichiers
+        # un par un, par petits lots, sans lecture anticipée : la mémoire reste de quelques
+        # centaines de Mo quelle que soit la taille de la journée.
+        dataset = ds.dataset(part, format="parquet")
         step = timedelta(minutes=bucket_minutes)
         b = t_min
         while b <= t_max:
-            filters = [("timestamp", ">=", b), ("timestamp", "<", b + step)]
+            expr = (ds.field("timestamp") >= pa.scalar(b, type=ts_type)) & \
+                   (ds.field("timestamp") < pa.scalar(b + step, type=ts_type))
             if upper is not None:
-                filters.append(("timestamp", "<=", upper))
-            table = pq.read_table(part, columns=cols, filters=filters).sort_by("timestamp")
+                expr = expr & (ds.field("timestamp") <= pa.scalar(upper, type=ts_type))
+            table = dataset.scanner(columns=cols, filter=expr, batch_size=32768, batch_readahead=1,
+                                    fragment_readahead=1, use_threads=False).to_table().sort_by("timestamp")
             if table.num_rows:
                 txt = pc.utf8_slice_codeunits(               # "2018-02-14 10:15:32"
                     pc.strftime(table["timestamp"], format="%Y-%m-%d %H:%M:%S"), 0, 19)

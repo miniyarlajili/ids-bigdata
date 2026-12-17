@@ -8,6 +8,11 @@ sur des fenêtres de temps glissantes et applique des règles à seuils :
   - Force brute  : trop de connexions courtes vers FTP (21) ou SSH (22) ;
   - Scan de ports: trop de ports distincts visés par une même adresse source.
 
+En complément, un modèle de Machine Learning (forêt aléatoire entraînée par
+spark/batch/train_model.py) note chaque flux : si beaucoup de flux « suspects » visent
+un même port dans la fenêtre et qu'aucune règle n'a déjà donné l'alerte, une alerte
+« ML-Suspect » est émise. Sans modèle sur le disque, la détection tourne avec les règles seules.
+
 Trois requêtes de streaming lisent le même topic :
   1. "ports"   : fenêtre glissante x port de destination -> règles DDoS/DoS et force brute
   2. "sources" : fenêtre glissante x adresse source      -> règle scan de ports
@@ -35,6 +40,7 @@ Options utiles :
   --starting-offsets earliest   relit tout le topic au premier lancement
   --reset               efface les checkpoints (repartir de zéro)
   --no-nosql            n'écrit pas dans Cassandra ni Redis
+  --no-ml               n'utilise pas le modèle de Machine Learning (règles seules)
   --replay-rate 2000    débit de rejeu (remplace replay_rate du fichier YAML)
   --checkpoints DIR     dossier des checkpoints (par défaut : streaming.checkpoint_dir du YAML)
 """
@@ -47,6 +53,8 @@ import time
 from datetime import datetime, timezone
 
 import yaml
+from pyspark.ml import PipelineModel
+from pyspark.ml.functions import vector_to_array
 from pyspark.sql import SparkSession, DataFrame, Window
 from pyspark.sql import functions as F
 from pyspark.sql import types as T
@@ -84,6 +92,7 @@ def load_config(path: str, replay_rate: int | None = None) -> dict:
         "conn": r["ddos_dos"]["max_connections_per_window"] * scale,
         "short": r["brute_force"]["max_short_connections_per_window"] * scale,
         "ports": r["port_scan"]["max_distinct_ports"] * scale,
+        "suspect": r.get("ml_model", {}).get("min_suspect_flows", 30) * scale,
     }
     cfg["window_seconds"] = int(cfg["window"]["duration"].split()[0])
     return cfg
@@ -196,6 +205,7 @@ class Sink:
                 "connections_per_window": self.cfg["thr"]["conn"],
                 "short_connections_per_window": self.cfg["thr"]["short"],
                 "distinct_ports": self.cfg["thr"]["ports"],
+                "ml_suspect_flows": self.cfg["thr"]["suspect"],
                 "replay_rate": self.cfg["replay_rate"], "updated_at": now_iso()})
             self.redis = r
             print("[redis] connecté, seuils actifs publiés dans", c["thresholds_key"])
@@ -289,7 +299,8 @@ def with_window_strings(df: DataFrame) -> DataFrame:
 
 
 def make_alert(cfg, rule, row, key, metric, value, threshold, processed_at):
-    alert_type = {"ddos_dos": "DDoS/DoS", "brute_force": "BruteForce", "port_scan": "PortScan"}[rule]
+    alert_type = {"ddos_dos": "DDoS/DoS", "brute_force": "BruteForce", "port_scan": "PortScan",
+                  "ml_model": "ML-Suspect"}[rule]
     return {
         "alert_id": f"{rule}|{key}|{row['window_start']}",   # déterministe : pas de doublon au rejeu
         "alert_type": alert_type,
@@ -309,8 +320,10 @@ def make_alert(cfg, rule, row, key, metric, value, threshold, processed_at):
 
 # ---------------------------------------------------------------- traitement des micro-batchs
 def process_ports(cfg, sink):
-    """Règles DDoS/DoS et force brute sur les agrégats (fenêtre, port de destination)."""
+    """Règles DDoS/DoS et force brute, puis modèle ML, sur les agrégats (fenêtre, port de destination)."""
     thr, rules = cfg["thr"], cfg["rules"]
+    ml_on = cfg["ml_active"]
+    ml_ratio = rules.get("ml_model", {}).get("min_suspect_ratio", 0.2)
     bf_ports = rules["brute_force"]["target_ports"]
     top_n = cfg["streaming"]["top_ports_per_window"]
     win_s = cfg["window_seconds"]
@@ -323,7 +336,8 @@ def process_ports(cfg, sink):
         rows = (df.withColumn("rank", rank)
                   .filter((F.col("rank") <= top_n) | (F.col("attack_flows") > 0)
                           | (F.col("flows") >= thr["conn"]) | (F.col("packets_per_sec") >= thr["pps"])
-                          | (F.col("dst_port").isin(bf_ports) & (F.col("short_flows") >= thr["short"])))
+                          | (F.col("dst_port").isin(bf_ports) & (F.col("short_flows") >= thr["short"]))
+                          | (F.col("suspect_flows") >= thr["suspect"]))
                   .drop("window", "last_event", "rank")
                   .collect())
         processed_at = now_iso()
@@ -342,6 +356,12 @@ def process_ports(cfg, sink):
             elif rules["ddos_dos"]["enabled"] and row["flows"] >= thr["conn"]:
                 alert = make_alert(cfg, "ddos_dos", row, row["dst_port"], "connections",
                                    row["flows"], thr["conn"], processed_at)
+            # Le modèle ML ne parle que si aucune règle n'a déjà donné l'alerte : on voit ainsi
+            # exactement ce qu'il apporte en plus des règles
+            elif (ml_on and row["suspect_flows"] >= thr["suspect"]
+                    and row["suspect_flows"] >= ml_ratio * row["flows"]):
+                alert = make_alert(cfg, "ml_model", row, row["dst_port"], "suspect_flows",
+                                   row["suspect_flows"], thr["suspect"], processed_at)
             if alert:
                 alerts.append(alert)
             row.update({
@@ -400,6 +420,42 @@ def process_traffic(cfg, sink):
     return handler
 
 
+# ---------------------------------------------------------------- modèle de Machine Learning
+def load_model(cfg, enabled: bool):
+    """Charge la forêt aléatoire entraînée par spark/batch/train_model.py (None si absente ou désactivée)."""
+    ml = cfg["rules"].get("ml_model", {})
+    if not enabled or not ml.get("enabled"):
+        print("[ml] modèle désactivé : règles seules")
+        return None
+    try:
+        model = PipelineModel.load(ml["model_path"])
+        print(f"[ml] modèle chargé depuis {ml['model_path']} ({len(ml['features'])} colonnes, "
+              f"flux suspect si probabilité >= {ml['min_probability']})")
+        return model
+    except Exception as e:   # pas encore entraîné : la détection continue avec les règles
+        print(f"[ml] modèle indisponible, règles seules ({type(e).__name__})")
+        return None
+
+
+def clean_feature(name: str):
+    """Même nettoyage qu'à l'entraînement : vide, NaN ou infini -> 0."""
+    c = F.col(name).cast("double")
+    return F.when(c.isNull() | F.isnan(c) | c.isin(float("inf"), float("-inf")), F.lit(0.0)).otherwise(c)
+
+
+def add_suspect_flag(flows: DataFrame, model, cfg) -> DataFrame:
+    """Ajoute is_suspect (0/1) : 1 si le modèle donne une probabilité d'attaque >= min_probability."""
+    if model is None:
+        return flows.withColumn("is_suspect", F.lit(0))
+    ml = cfg["rules"]["ml_model"]
+    for c in ml["features"]:
+        flows = flows.withColumn(c, clean_feature(c))
+    return (model.transform(flows)
+            .withColumn("is_suspect",
+                        (vector_to_array(F.col("probability"))[1] >= ml["min_probability"]).cast("int"))
+            .drop("features", "rawPrediction", "probability", "prediction"))
+
+
 # ---------------------------------------------------------------- programme principal
 def main():
     p = argparse.ArgumentParser()
@@ -409,6 +465,7 @@ def main():
                    help="où commencer au PREMIER lancement (ensuite : reprise au checkpoint)")
     p.add_argument("--reset", action="store_true", help="efface les checkpoints avant de démarrer")
     p.add_argument("--no-nosql", action="store_true", help="ne pas écrire dans Cassandra ni Redis")
+    p.add_argument("--no-ml", action="store_true", help="ne pas utiliser le modèle de Machine Learning")
     p.add_argument("--replay-rate", type=int, help="débit de rejeu en flux/s (remplace replay_rate du YAML)")
     p.add_argument("--checkpoints", help="dossier des checkpoints (remplace streaming.checkpoint_dir du YAML)")
     args = p.parse_args()
@@ -429,7 +486,15 @@ def main():
              .config("spark.sql.streaming.minBatchesToRetain", st.get("min_batches_to_retain", 10))
              .getOrCreate())
     spark.sparkContext.setLogLevel("WARN")
+    model = load_model(cfg, not args.no_ml)
+    cfg["ml_active"] = model is not None
     sink = Sink(cfg, args.sink, nosql=not args.no_nosql, spark=spark)
+
+    # Le message Kafka contient aussi les colonnes lues par le modèle (rules.ml_model.features)
+    known = {f.name for f in FLOW_SCHEMA.fields}
+    schema = T.StructType(FLOW_SCHEMA.fields + [
+        T.StructField(c, T.DoubleType())
+        for c in cfg["rules"].get("ml_model", {}).get("features", []) if c not in known])
 
     raw = (spark.readStream.format("kafka")
            .option("kafka.bootstrap.servers", k["bootstrap_servers"])
@@ -439,7 +504,7 @@ def main():
            .load())
 
     short_us = cfg["rules"]["brute_force"]["short_flow_duration_us"]
-    flows = (raw.select(F.from_json(F.col("value").cast("string"), FLOW_SCHEMA).alias("f"))
+    flows = (raw.select(F.from_json(F.col("value").cast("string"), schema).alias("f"))
                 .select("f.*")
                 .withColumn("event_time", F.col("event_time").cast("timestamp"))
                 .filter(F.col("event_time").isNotNull() & F.col("dst_port").isNotNull())
@@ -449,14 +514,15 @@ def main():
                             + F.coalesce(F.col("totlen_bwd_pkts"), F.lit(0.0)))
                 .withColumn("is_short", (F.col("flow_duration") < short_us).cast("int"))
                 .withColumn("is_attack", (F.col("label") != "Benign").cast("int"))
-                .withColumn("attack_label", F.when(F.col("is_attack") == 1, F.col("label")))
-                .withWatermark("event_time", win["watermark"]))
+                .withColumn("attack_label", F.when(F.col("is_attack") == 1, F.col("label"))))
+    flows = add_suspect_flag(flows, model, cfg).withWatermark("event_time", win["watermark"])
 
     # Indicateurs communs ; "attack_*" = vérité terrain, pour l'évaluation seulement
     def common_aggs():
         return [F.count(F.lit(1)).alias("flows"),
                 F.sum("is_attack").alias("attack_flows"),
                 F.collect_set("attack_label").alias("attack_labels"),
+                F.sum("is_suspect").alias("suspect_flows"),   # flux jugés suspects par le modèle ML
                 F.max("event_time").alias("last_event")]
 
     sliding = F.window("event_time", win["duration"], win["slide"])

@@ -1,0 +1,376 @@
+{
+  "modele": {
+    "type": "RandomForestClassifier (Spark MLlib)",
+    "arbres": 30,
+    "profondeur": 10,
+    "colonnes": [
+      "protocol",
+      "flow_duration",
+      "tot_fwd_pkts",
+      "tot_bwd_pkts",
+      "totlen_fwd_pkts",
+      "totlen_bwd_pkts",
+      "fwd_pkt_len_max",
+      "fwd_pkt_len_mean",
+      "bwd_pkt_len_max",
+      "bwd_pkt_len_mean",
+      "flow_byts_s",
+      "flow_pkts_s",
+      "flow_iat_mean",
+      "flow_iat_std",
+      "flow_iat_max",
+      "fwd_iat_mean",
+      "bwd_iat_mean",
+      "pkt_len_mean",
+      "pkt_len_std",
+      "fin_flag_cnt",
+      "syn_flag_cnt",
+      "rst_flag_cnt",
+      "psh_flag_cnt",
+      "ack_flag_cnt",
+      "init_fwd_win_byts",
+      "init_bwd_win_byts",
+      "fwd_seg_size_min",
+      "active_mean",
+      "idle_mean"
+    ],
+    "chemin": "/opt/project/models/rf_flows"
+  },
+  "donnees": {
+    "flux_total": 15727874,
+    "flux_apprentissage_avant_echantillonnage": 10938061,
+    "flux_test": 4789813,
+    "decoupage": "par blocs d'une minute, 70 % apprentissage / 30 % test",
+    "max_flux_normaux": 600000,
+    "max_flux_par_attaque": 100000
+  },
+  "duree_entrainement_s": 92.6,
+  "duree_totale_s": 151.0,
+  "par_seuil": [
+    {
+      "seuil_probabilite": 0.5,
+      "vrais_positifs": 736235,
+      "faux_positifs": 59290,
+      "faux_negatifs": 37510,
+      "vrais_negatifs": 3956778,
+      "rappel": 0.9515,
+      "precision": 0.9255,
+      "f1": 0.9383,
+      "taux_fausses_alertes": 0.0148
+    },
+    {
+      "seuil_probabilite": 0.7,
+      "vrais_positifs": 732532,
+      "faux_positifs": 33185,
+      "faux_negatifs": 41213,
+      "vrais_negatifs": 3982883,
+      "rappel": 0.9467,
+      "precision": 0.9567,
+      "f1": 0.9517,
+      "taux_fausses_alertes": 0.0083
+    },
+    {
+      "seuil_probabilite": 0.8,
+      "vrais_positifs": 724429,
+      "faux_positifs": 28785,
+      "faux_negatifs": 49316,
+      "vrais_negatifs": 3987283,
+      "rappel": 0.9363,
+      "precision": 0.9618,
+      "f1": 0.9489,
+      "taux_fausses_alertes": 0.0072
+    },
+    {
+      "seuil_probabilite": 0.9,
+      "vrais_positifs": 705858,
+      "faux_positifs": 5143,
+      "faux_negatifs": 67887,
+      "vrais_negatifs": 4010925,
+      "rappel": 0.9123,
+      "precision": 0.9928,
+      "f1": 0.9508,
+      "taux_fausses_alertes": 0.0013
+    },
+    {
+      "seuil_probabilite": 0.95,
+      "vrais_positifs": 691531,
+      "faux_positifs": 1745,
+      "faux_negatifs": 82214,
+      "vrais_negatifs": 4014323,
+      "rappel": 0.8937,
+      "precision": 0.9975,
+      "f1": 0.9428,
+      "taux_fausses_alertes": 0.0004
+    }
+  ],
+  "par_etiquette": [
+    {
+      "etiquette": "Benign",
+      "flux_apprentissage": 600000,
+      "flux_test": 4016068,
+      "classes_attaque_seuil_0.5": 0.0148,
+      "classes_attaque_seuil_0.7": 0.0083,
+      "classes_attaque_seuil_0.8": 0.0072,
+      "classes_attaque_seuil_0.9": 0.0013,
+      "classes_attaque_seuil_0.95": 0.0004
+    },
+    {
+      "etiquette": "DDOS attack-HOIC",
+      "flux_apprentissage": 100000,
+      "flux_test": 282547,
+      "classes_attaque_seuil_0.5": 0.9985,
+      "classes_attaque_seuil_0.7": 0.9974,
+      "classes_attaque_seuil_0.8": 0.9974,
+      "classes_attaque_seuil_0.9": 0.9971,
+      "classes_attaque_seuil_0.95": 0.9909
+    },
+    {
+      "etiquette": "DDoS attacks-LOIC-HTTP",
+      "flux_apprentissage": 100000,
+      "flux_test": 147320,
+      "classes_attaque_seuil_0.5": 0.9997,
+      "classes_attaque_seuil_0.7": 0.9895,
+      "classes_attaque_seuil_0.8": 0.9404,
+      "classes_attaque_seuil_0.9": 0.9375,
+      "classes_attaque_seuil_0.95": 0.9012
+    },
+    {
+      "etiquette": "DoS attacks-Hulk",
+      "flux_apprentissage": 100000,
+      "flux_test": 128847,
+      "classes_attaque_seuil_0.5": 1.0,
+      "classes_attaque_seuil_0.7": 1.0,
+      "classes_attaque_seuil_0.8": 0.9998,
+      "classes_attaque_seuil_0.9": 0.999,
+      "classes_attaque_seuil_0.95": 0.9857
+    },
+    {
+      "etiquette": "Bot",
+      "flux_apprentissage": 100000,
+      "flux_test": 87082,
+      "classes_attaque_seuil_0.5": 0.9985,
+      "classes_attaque_seuil_0.7": 0.9978,
+      "classes_attaque_seuil_0.8": 0.9963,
+      "classes_attaque_seuil_0.9": 0.9908,
+      "classes_attaque_seuil_0.95": 0.9391
+    },
+    {
+      "etiquette": "Infilteration",
+      "flux_apprentissage": 100000,
+      "flux_test": 56794,
+      "classes_attaque_seuil_0.5": 0.3525,
+      "classes_attaque_seuil_0.7": 0.3223,
+      "classes_attaque_seuil_0.8": 0.3105,
+      "classes_attaque_seuil_0.9": 0.0097,
+      "classes_attaque_seuil_0.95": 0.0024
+    },
+    {
+      "etiquette": "SSH-Bruteforce",
+      "flux_apprentissage": 86956,
+      "flux_test": 30366,
+      "classes_attaque_seuil_0.5": 1.0,
+      "classes_attaque_seuil_0.7": 1.0,
+      "classes_attaque_seuil_0.8": 0.999,
+      "classes_attaque_seuil_0.9": 0.9986,
+      "classes_attaque_seuil_0.95": 0.9985
+    },
+    {
+      "etiquette": "DoS attacks-GoldenEye",
+      "flux_apprentissage": 22990,
+      "flux_test": 18465,
+      "classes_attaque_seuil_0.5": 1.0,
+      "classes_attaque_seuil_0.7": 1.0,
+      "classes_attaque_seuil_0.8": 0.9999,
+      "classes_attaque_seuil_0.9": 0.9988,
+      "classes_attaque_seuil_0.95": 0.9674
+    },
+    {
+      "etiquette": "FTP-BruteForce",
+      "flux_apprentissage": 27611,
+      "flux_test": 11735,
+      "classes_attaque_seuil_0.5": 1.0,
+      "classes_attaque_seuil_0.7": 1.0,
+      "classes_attaque_seuil_0.8": 1.0,
+      "classes_attaque_seuil_0.9": 1.0,
+      "classes_attaque_seuil_0.95": 1.0
+    },
+    {
+      "etiquette": "DoS attacks-SlowHTTPTest",
+      "flux_apprentissage": 11807,
+      "flux_test": 7655,
+      "classes_attaque_seuil_0.5": 1.0,
+      "classes_attaque_seuil_0.7": 1.0,
+      "classes_attaque_seuil_0.8": 1.0,
+      "classes_attaque_seuil_0.9": 1.0,
+      "classes_attaque_seuil_0.95": 1.0
+    },
+    {
+      "etiquette": "DoS attacks-Slowloris",
+      "flux_apprentissage": 8304,
+      "flux_test": 1981,
+      "classes_attaque_seuil_0.5": 1.0,
+      "classes_attaque_seuil_0.7": 1.0,
+      "classes_attaque_seuil_0.8": 1.0,
+      "classes_attaque_seuil_0.9": 0.8198,
+      "classes_attaque_seuil_0.95": 0.8198
+    },
+    {
+      "etiquette": "DDOS attack-LOIC-UDP",
+      "flux_apprentissage": 1045,
+      "flux_test": 685,
+      "classes_attaque_seuil_0.5": 1.0,
+      "classes_attaque_seuil_0.7": 1.0,
+      "classes_attaque_seuil_0.8": 1.0,
+      "classes_attaque_seuil_0.9": 1.0,
+      "classes_attaque_seuil_0.95": 1.0
+    },
+    {
+      "etiquette": "Brute Force -Web",
+      "flux_apprentissage": 436,
+      "flux_test": 175,
+      "classes_attaque_seuil_0.5": 0.3886,
+      "classes_attaque_seuil_0.7": 0.0629,
+      "classes_attaque_seuil_0.8": 0.0343,
+      "classes_attaque_seuil_0.9": 0.0229,
+      "classes_attaque_seuil_0.95": 0.0229
+    },
+    {
+      "etiquette": "Brute Force -XSS",
+      "flux_apprentissage": 161,
+      "flux_test": 69,
+      "classes_attaque_seuil_0.5": 0.5797,
+      "classes_attaque_seuil_0.7": 0.087,
+      "classes_attaque_seuil_0.8": 0.087,
+      "classes_attaque_seuil_0.9": 0.0145,
+      "classes_attaque_seuil_0.95": 0.0145
+    },
+    {
+      "etiquette": "SQL Injection",
+      "flux_apprentissage": 63,
+      "flux_test": 24,
+      "classes_attaque_seuil_0.5": 0.4167,
+      "classes_attaque_seuil_0.7": 0.125,
+      "classes_attaque_seuil_0.8": 0.0417,
+      "classes_attaque_seuil_0.9": 0.0417,
+      "classes_attaque_seuil_0.95": 0.0417
+    }
+  ],
+  "importance_colonnes": [
+    {
+      "colonne": "init_fwd_win_byts",
+      "importance": 0.1374
+    },
+    {
+      "colonne": "fwd_seg_size_min",
+      "importance": 0.1316
+    },
+    {
+      "colonne": "init_bwd_win_byts",
+      "importance": 0.1138
+    },
+    {
+      "colonne": "totlen_fwd_pkts",
+      "importance": 0.1002
+    },
+    {
+      "colonne": "fwd_pkt_len_mean",
+      "importance": 0.0672
+    },
+    {
+      "colonne": "fwd_iat_mean",
+      "importance": 0.0658
+    },
+    {
+      "colonne": "flow_duration",
+      "importance": 0.0412
+    },
+    {
+      "colonne": "tot_fwd_pkts",
+      "importance": 0.0376
+    },
+    {
+      "colonne": "flow_iat_max",
+      "importance": 0.0365
+    },
+    {
+      "colonne": "flow_iat_mean",
+      "importance": 0.035
+    },
+    {
+      "colonne": "flow_pkts_s",
+      "importance": 0.0318
+    },
+    {
+      "colonne": "fwd_pkt_len_max",
+      "importance": 0.0306
+    },
+    {
+      "colonne": "flow_byts_s",
+      "importance": 0.021
+    },
+    {
+      "colonne": "tot_bwd_pkts",
+      "importance": 0.0208
+    },
+    {
+      "colonne": "totlen_bwd_pkts",
+      "importance": 0.0188
+    },
+    {
+      "colonne": "bwd_iat_mean",
+      "importance": 0.0159
+    },
+    {
+      "colonne": "bwd_pkt_len_mean",
+      "importance": 0.0134
+    },
+    {
+      "colonne": "flow_iat_std",
+      "importance": 0.0124
+    },
+    {
+      "colonne": "psh_flag_cnt",
+      "importance": 0.0105
+    },
+    {
+      "colonne": "rst_flag_cnt",
+      "importance": 0.0104
+    },
+    {
+      "colonne": "pkt_len_std",
+      "importance": 0.0091
+    },
+    {
+      "colonne": "bwd_pkt_len_max",
+      "importance": 0.0082
+    },
+    {
+      "colonne": "idle_mean",
+      "importance": 0.0078
+    },
+    {
+      "colonne": "ack_flag_cnt",
+      "importance": 0.0076
+    },
+    {
+      "colonne": "protocol",
+      "importance": 0.007
+    },
+    {
+      "colonne": "pkt_len_mean",
+      "importance": 0.0052
+    },
+    {
+      "colonne": "syn_flag_cnt",
+      "importance": 0.0017
+    },
+    {
+      "colonne": "active_mean",
+      "importance": 0.0012
+    },
+    {
+      "colonne": "fin_flag_cnt",
+      "importance": 0.0001
+    }
+  ]
+}

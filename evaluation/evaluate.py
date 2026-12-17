@@ -13,6 +13,9 @@ ces documents dans Elasticsearch et calcule, à deux niveaux :
        faux négatif  = fenêtre attaquée sans alerte      vrai négatif = fenêtre normale sans alerte
      d'où le taux de détection (rappel), la précision, le F1 et le taux de fausses alertes.
 
+Le résultat global est aussi recalculé sans les alertes du modèle de Machine Learning
+(« ML-Suspect ») : la comparaison « règles seules » / « règles + ML » montre ce que le modèle apporte.
+
 Usage :
   python evaluation/evaluate.py                         # tout ce qui est dans Elasticsearch
   python evaluation/evaluate.py --runs reports/runs.json   # + un tableau par rejeu (campagne)
@@ -27,6 +30,9 @@ import os
 import sys
 import urllib.request
 from collections import defaultdict
+
+
+ML_ALERT = "ML-Suspect"   # type d'alerte émis par le modèle de Machine Learning (detect.py)
 
 
 def es_post(base: str, path: str, body: dict) -> dict:
@@ -148,6 +154,19 @@ def evaluate(ports, scans):
             "fausses_alertes": false_alerts[:50]}
 
 
+def without_ml(ports):
+    """Les mêmes documents, comme si le modèle ML n'avait donné aucune alerte (règles seules)."""
+    return [{**d, "alert_type": None} if d.get("alert_type") == ML_ALERT else d for d in ports]
+
+
+def compare(with_ml, rules_only):
+    """Tableau règles seules / règles + ML sur les fenêtres de temps."""
+    keys = ["vrais_positifs", "faux_positifs", "faux_negatifs", "taux_detection", "precision", "f1",
+            "taux_fausses_alertes"]
+    return {"regles_seules": {k: rules_only["fenetres"][k] for k in keys},
+            "regles_et_ml": {k: with_ml["fenetres"][k] for k in keys}}
+
+
 def pct(v):
     return "   -  " if v is None else f"{v * 100:5.1f}%"
 
@@ -226,11 +245,22 @@ def main():
         show(f"Rejeu {r['name']} ({r.get('flows_sent', '?'):,} flux)", res)
     if runs:          # global = réunion des périodes des rejeux (les essais entre deux rejeux sont exclus)
         result["global"] = evaluate(ports_all, scans_all)
+        rules_only = evaluate(without_ml(ports_all), scans_all)
         result["latence_alertes"] = latency(args.es, ranges=[(r["start"], r["end"]) for r in runs])
     else:
-        result["global"] = evaluate(*load(args.es, start, end))
+        ports_all, scans_all = load(args.es, start, end)
+        result["global"] = evaluate(ports_all, scans_all)
+        rules_only = evaluate(without_ml(ports_all), scans_all)
         result["latence_alertes"] = latency(args.es, start, end)
     show("Résultat global", result["global"])
+    if any(d.get("alert_type") == ML_ALERT for d in ports_all):
+        result["apport_du_ml"] = compare(result["global"], rules_only)
+        result["apport_du_ml"]["par_attaque_regles_seules"] = rules_only["par_attaque"]
+        print("\n=== Apport du modèle de Machine Learning (fenêtres de temps) ===")
+        for name, f in (("règles seules", result["apport_du_ml"]["regles_seules"]),
+                        ("règles + ML", result["apport_du_ml"]["regles_et_ml"])):
+            print(f"  {name:<14}: VP {f['vrais_positifs']:,}  FP {f['faux_positifs']:,}  FN {f['faux_negatifs']:,}"
+                  f"  détection {pct(f['taux_detection']).strip()}, précision {pct(f['precision']).strip()}, F1 {f['f1']}")
     lat = result["latence_alertes"]
     print(f"\nLatence des alertes ({lat['alertes']:,}) : moyenne {lat['moyenne_s']} s, médiane {lat['mediane_s']} s, "
           f"95e centile {lat['p95_s']} s, maximum {lat['max_s']} s")

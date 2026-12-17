@@ -1,0 +1,16 @@
+etiquette,flux_apprentissage,flux_test,classes_attaque_seuil_0.5,classes_attaque_seuil_0.7,classes_attaque_seuil_0.8,classes_attaque_seuil_0.9,classes_attaque_seuil_0.95
+Benign,600000,4016068,0.0148,0.0083,0.0072,0.0013,0.0004
+DDOS attack-HOIC,100000,282547,0.9985,0.9974,0.9974,0.9971,0.9909
+DDoS attacks-LOIC-HTTP,100000,147320,0.9997,0.9895,0.9404,0.9375,0.9012
+DoS attacks-Hulk,100000,128847,1.0,1.0,0.9998,0.999,0.9857
+Bot,100000,87082,0.9985,0.9978,0.9963,0.9908,0.9391
+Infilteration,100000,56794,0.3525,0.3223,0.3105,0.0097,0.0024
+SSH-Bruteforce,86956,30366,1.0,1.0,0.999,0.9986,0.9985
+DoS attacks-GoldenEye,22990,18465,1.0,1.0,0.9999,0.9988,0.9674
+FTP-BruteForce,27611,11735,1.0,1.0,1.0,1.0,1.0
+DoS attacks-SlowHTTPTest,11807,7655,1.0,1.0,1.0,1.0,1.0
+DoS attacks-Slowloris,8304,1981,1.0,1.0,1.0,0.8198,0.8198
+DDOS attack-LOIC-UDP,1045,685,1.0,1.0,1.0,1.0,1.0
+Brute Force -Web,436,175,0.3886,0.0629,0.0343,0.0229,0.0229
+Brute Force -XSS,161,69,0.5797,0.087,0.087,0.0145,0.0145
+SQL Injection,63,24,0.4167,0.125,0.0417,0.0417,0.0417

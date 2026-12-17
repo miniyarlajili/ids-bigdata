@@ -51,6 +51,53 @@ rules:
     max_short_connections_per_window: 100
     severity: high
 
+  # Modèle de Machine Learning (forêt aléatoire Spark MLlib) : complète les règles ci-dessus.
+  # Il classe chaque flux (normal / attaque) d'après sa forme, pas d'après le volume :
+  # il vise les attaques lentes ou discrètes que les seuils ne voient pas.
+  # Entraînement : spark/batch/train_model.py (résultats dans reports/ml_evaluation.json).
+  # Si le dossier du modèle n'existe pas, la détection continue avec les règles seules.
+  ml_model:
+    enabled: true
+    model_path: "/opt/project/models/rf_flows"
+    # un flux est « suspect » si la probabilité d'attaque donnée par le modèle atteint ce seuil
+    min_probability: 0.9
+    # alerte si, dans la fenêtre et vers un même port, il y a au moins ce nombre de flux suspects...
+    min_suspect_flows: 30
+    # ...et s'ils représentent au moins cette part des flux vers ce port
+    min_suspect_ratio: 0.2
+    severity: medium
+    # colonnes lues par le modèle (envoyées par le producteur ; ni port ni adresse IP)
+    features:
+      - protocol
+      - flow_duration
+      - tot_fwd_pkts
+      - tot_bwd_pkts
+      - totlen_fwd_pkts
+      - totlen_bwd_pkts
+      - fwd_pkt_len_max
+      - fwd_pkt_len_mean
+      - bwd_pkt_len_max
+      - bwd_pkt_len_mean
+      - flow_byts_s
+      - flow_pkts_s
+      - flow_iat_mean
+      - flow_iat_std
+      - flow_iat_max
+      - fwd_iat_mean
+      - bwd_iat_mean
+      - pkt_len_mean
+      - pkt_len_std
+      - fin_flag_cnt
+      - syn_flag_cnt
+      - rst_flag_cnt
+      - psh_flag_cnt
+      - ack_flag_cnt
+      - init_fwd_win_byts
+      - init_bwd_win_byts
+      - fwd_seg_size_min
+      - active_mean
+      - idle_mean
+
 kafka:
   bootstrap_servers: "kafka:29092"
   flows_topic: "network-flows"

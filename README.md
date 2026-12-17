@@ -23,7 +23,9 @@ ids-bigdata/
 ├── spark/
 │   ├── Dockerfile                 # image Spark 3.5.3 + connecteur Kafka + clients ES/Cassandra/Redis
 │   ├── batch/clean_and_stats.py   # nettoyage + Parquet + statistiques
-│   └── streaming/detect.py        # détection temps réel (Kafka → règles → ES, Cassandra, Redis, Kafka)
+│   ├── batch/train_model.py       # entraînement du modèle de Machine Learning (forêt aléatoire)
+│   └── streaming/detect.py        # détection temps réel (Kafka → règles + modèle ML → ES, Cassandra, Redis, Kafka)
+├── models/rf_flows/               # modèle entraîné (chargé par la détection)
 ├── producer/
 │   ├── producer.py                # rejeu du trafic dans Kafka (débit réglable)
 │   └── synthetic_scan.py          # scan de ports synthétique (absent du jeu de données)
@@ -51,6 +53,7 @@ ids-bigdata/
 | 2. Déploiement | Tableau de bord Kibana | ✅ |
 | 3. Intégration NoSQL | Cassandra (historique) et Redis (état temps réel) écrits par le streaming | ✅ |
 | 4. Tests | Évaluation de la détection, performance (débit, latence), reprise après panne | ✅ résultats dans `reports/` |
+| 5. Machine Learning | Forêt aléatoire Spark MLlib entraînée en batch, appliquée en temps réel en complément des règles | ✅ étape 13 |
 
 Pour comprendre le projet pas à pas : **[docs/GUIDE_PROJET.md](docs/GUIDE_PROJET.md)**.
 Pour la soutenance : **[docs/DEMO.md](docs/DEMO.md)**.
@@ -308,6 +311,42 @@ Résultats : `reports/performance.json` (débit, latence, flux perdus) et
 
 Charger aussi les statistiques du batch dans Cassandra (table `daily_stats`) :
 `python scripts/load_daily_stats.py`
+
+## Étape 13 — Modèle de Machine Learning (forêt aléatoire Spark MLlib)
+
+Les règles à seuils ne voient que les attaques massives. Un modèle classe en plus **chaque flux**
+(normal / attaque) d'après sa forme : durées, tailles de paquets, drapeaux TCP. Il vise les attaques
+lentes (Slowloris, SlowHTTPTest) qui restent sous les seuils.
+
+**1. Entraîner** (une seule fois ; arrêter Cassandra, Elasticsearch et Kibana pour libérer la mémoire) :
+```bash
+docker compose exec spark-master spark-submit --master spark://spark-master:7077 --driver-memory 1g --executor-memory 2500m spark/batch/train_model.py
+```
+- apprentissage sur 70 % des flux, test sur les 30 % restants (découpage par blocs d'une minute) ;
+- le trafic normal est sous-échantillonné pour que les attaques rares comptent ;
+- le port de destination et les adresses IP ne sont pas donnés au modèle ;
+- résultats : `reports/ml_evaluation.json`, `ml_evaluation_par_attaque.csv`, `ml_importance_colonnes.png` ;
+- modèle sauvegardé dans `models/rf_flows/`.
+
+**2. Détecter** : rien à changer. `detect.py` charge le modèle au démarrage (`[ml] modèle chargé`).
+La première fois après cette mise à jour, lancer avec `--reset` (l'état des fenêtres a une colonne de plus).
+Une alerte `ML-Suspect` est émise quand, dans une fenêtre et vers un même port, au moins 30 flux
+sont jugés suspects **et** qu'ils représentent au moins 20 % des flux vers ce port, **et** qu'aucune
+règle n'a déjà donné l'alerte. Réglages dans `config/detection_rules.yaml` (`rules.ml_model`).
+- `--no-ml` : règles seules (comme avant) ; sans dossier `models/rf_flows/`, c'est automatique.
+
+Tester sur une attaque lente, invisible pour les règles :
+```bash
+python producer/producer.py --date 2018-02-15 --start-time 10:55 --limit 60000    # DoS Slowloris
+python producer/producer.py --date 2018-02-16 --start-time 10:10 --limit 60000    # DoS SlowHTTPTest
+```
+
+**3. Comparer** : `python evaluation/evaluate.py` affiche un tableau « règles seules / règles + ML ».
+
+**4. Voir le modèle travailler** : `python kibana/build_dashboard.py` crée aussi le tableau de bord
+« IDS - Modèle de Machine Learning » : **http://localhost:5601/app/dashboards#/view/ids-ml-dashboard**
+(flux jugés suspects comparés aux vraies attaques, ports visés, alertes `ML-Suspect`).
+Exemple : `docs/captures/dashboard_ml.png`.
 
 ---
 
